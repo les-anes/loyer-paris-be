@@ -235,3 +235,70 @@ describe('extractAd', () => {
     expect(second).toEqual(first)
   })
 })
+
+describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => {
+  // Chaque cas passe par la seam extractAd : generateObject échoue, le
+  // fallback generateText renvoie le texte du tableau.
+  const modelTextCases: Array<{ name: string; text: string }> = [
+    {
+      name: 'JSON pur',
+      text: JSON.stringify(extractedRental('txt-plain')),
+    },
+    {
+      name: 'JSON en fence ```json',
+      text:
+        '```json\n' +
+        JSON.stringify(extractedRental('txt-fenced'), null, 2) +
+        '\n```',
+    },
+    {
+      name: 'JSON en fence ``` sans langage',
+      text:
+        '```\n' +
+        JSON.stringify(extractedRental('txt-fence-no-lang')) +
+        '\n```',
+    },
+    {
+      name: 'texte avant et après la fence',
+      text:
+        'Voici l objet extrait :\n```json\n' +
+        JSON.stringify(extractedRental('txt-around'), null, 2) +
+        '\n```\nFin de la réponse.',
+    },
+  ]
+
+  it.each(modelTextCases)(
+    'accepte la réponse du fallback : $name',
+    async ({ name, text }) => {
+      const marker = name
+      mockGenerateObject.mockRejectedValue(new Error('json mode kaput'))
+      mockGenerateText.mockResolvedValue({ text })
+
+      const ad = await extractAd(rentalHtml(`lpb4-${marker}`), 'leboncoin')
+
+      expect(mockGenerateObject).toHaveBeenCalledTimes(1)
+      expect(mockGenerateText).toHaveBeenCalledTimes(1)
+      expect(ad).toMatchObject({ price: 1200, surface: 45, rooms: 2 })
+      expect(ad?.description).toContain('bel appartement lumineux')
+    },
+  )
+
+  const invalidTextCases: Array<{ name: string; text: string }> = [
+    { name: 'JSON invalide', text: '{ "isRental": true, oops }' },
+    { name: 'texte vide', text: '' },
+    { name: 'pas d objet JSON', text: 'pas de JSON ici' },
+  ]
+
+  it.each(invalidTextCases)(
+    'échoue proprement (ERROR_CODE.Other) sur : $name',
+    async ({ name, text }) => {
+      mockGenerateObject.mockRejectedValue(new Error('json mode kaput'))
+      mockGenerateText.mockResolvedValue({ text })
+
+      await expect(
+        extractAd(rentalHtml(`lpb4-ko-${name}`), 'leboncoin'),
+      ).rejects.toMatchObject({ error: ERROR_CODE.Other })
+      expect(mockGenerateText).toHaveBeenCalledTimes(1)
+    },
+  )
+})
