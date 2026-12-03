@@ -1,6 +1,7 @@
 import { generateObject, generateText } from 'ai'
 import { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
+import { PrettyLog } from '@services/helpers/pretty-log'
 import { Slack } from '@messenger/slack'
 import { extractAd } from '../extract-ad'
 
@@ -233,5 +234,118 @@ describe('extractAd', () => {
 
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
     expect(second).toEqual(first)
+  })
+})
+
+describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => {
+  // Chaque cas passe par la seam extractAd : generateObject échoue, le
+  // fallback generateText renvoie le texte du tableau.
+  const modelTextCases: Array<{ name: string; text: string }> = [
+    {
+      name: 'JSON pur',
+      text: JSON.stringify(extractedRental('txt-plain')),
+    },
+    {
+      name: 'JSON en fence ```json',
+      text:
+        '```json\n' +
+        JSON.stringify(extractedRental('txt-fenced'), null, 2) +
+        '\n```',
+    },
+    {
+      name: 'JSON en fence ``` sans langage',
+      text:
+        '```\n' +
+        JSON.stringify(extractedRental('txt-fence-no-lang')) +
+        '\n```',
+    },
+    {
+      name: 'texte avant et après la fence',
+      text:
+        'Voici l objet extrait :\n```json\n' +
+        JSON.stringify(extractedRental('txt-around'), null, 2) +
+        '\n```\nFin de la réponse.',
+    },
+  ]
+
+  it.each(modelTextCases)(
+    'accepte la réponse du fallback : $name',
+    async ({ name, text }) => {
+      const marker = name
+      mockGenerateObject.mockRejectedValue(new Error('json mode kaput'))
+      mockGenerateText.mockResolvedValue({ text })
+
+      const ad = await extractAd(rentalHtml(`lpb4-${marker}`), 'leboncoin')
+
+      expect(mockGenerateObject).toHaveBeenCalledTimes(1)
+      expect(mockGenerateText).toHaveBeenCalledTimes(1)
+      expect(ad).toMatchObject({ price: 1200, surface: 45, rooms: 2 })
+      expect(ad?.description).toContain('bel appartement lumineux')
+    },
+  )
+
+  const invalidTextCases: Array<{ name: string; text: string }> = [
+    { name: 'JSON invalide', text: '{ "isRental": true, oops }' },
+    { name: 'texte vide', text: '' },
+    { name: 'pas d objet JSON', text: 'pas de JSON ici' },
+  ]
+
+  it.each(invalidTextCases)(
+    'échoue proprement (ERROR_CODE.Other) sur : $name',
+    async ({ name, text }) => {
+      mockGenerateObject.mockRejectedValue(new Error('json mode kaput'))
+      mockGenerateText.mockResolvedValue({ text })
+
+      await expect(
+        extractAd(rentalHtml(`lpb4-ko-${name}`), 'leboncoin'),
+      ).rejects.toMatchObject({ error: ERROR_CODE.Other })
+      expect(mockGenerateText).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('réutilise le texte brut de l erreur (NoObjectGeneratedError.text) sans second appel au modèle', async () => {
+    const prettyLog = jest.spyOn(PrettyLog, 'call').mockImplementation(() => {})
+    // ai v7 : NoObjectGeneratedError porte le texte brut du modèle dans .text
+    const rawText =
+      '```json\n' +
+      JSON.stringify(extractedRental('raw-rescue'), null, 2) +
+      '\n```'
+    mockGenerateObject.mockRejectedValue(
+      Object.assign(new Error('could not parse the response'), {
+        text: rawText,
+        cause: new Error('Unexpected token `'),
+      }),
+    )
+
+    const ad = await extractAd(rentalHtml('lpb4-raw-rescue'), 'leboncoin')
+
+    expect(ad).toMatchObject({ id: 'id-raw-rescue', price: 1200, surface: 45 })
+    // pas de second appel au modèle : le fallback generateText n'est pas lancé
+    expect(mockGenerateObject).toHaveBeenCalledTimes(1)
+    expect(mockGenerateText).not.toHaveBeenCalled()
+    // l'échec est logué avec sa cause ET le texte brut
+    expect(prettyLog).toHaveBeenCalledTimes(1)
+    const logMsg = prettyLog.mock.calls[0][0] as string
+    expect(logMsg).toContain('could not parse the response')
+    expect(logMsg).toContain('Unexpected token `')
+    expect(logMsg).toContain('```json')
+    prettyLog.mockRestore()
+  })
+
+  it('passe au fallback generateText quand le texte brut de l erreur est inutilisable', async () => {
+    mockGenerateObject.mockRejectedValue(
+      Object.assign(new Error('could not parse the response'), {
+        text: '```json\n{ "isRental": true, oops }\n```',
+      }),
+    )
+    mockGenerateText.mockResolvedValue({
+      text: JSON.stringify(extractedRental('raw-ko')),
+    })
+
+    const ad = await extractAd(rentalHtml('lpb4-raw-ko'), 'leboncoin')
+
+    expect(ad).toMatchObject({ id: 'id-raw-ko', price: 1200 })
+    expect(mockGenerateObject).toHaveBeenCalledTimes(1)
+    expect(mockGenerateText).toHaveBeenCalledTimes(1)
   })
 })

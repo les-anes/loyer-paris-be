@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
 import { virtualConsole } from '@services/helpers/jsdome'
+import { PrettyLog } from '@services/helpers/pretty-log'
 import * as cleanup from '@services/helpers/cleanup'
 import type { WebsiteType } from '@services/websites/website'
 import { Slack } from '@messenger/slack'
@@ -202,9 +203,48 @@ async function getModel() {
 }
 
 /**
+ * LPB-4 : point unique d'extraction de l'objet JSON depuis le texte du
+ * modèle. Le modèle entoure parfois sa réponse d'une fence markdown
+ * (```json ... ``` ou ``` ... ```) ou de texte libre : on strip la fence,
+ * puis on prend le premier objet {...} équilibré (les accolades à
+ * l'intérieur des chaînes de caractères sont ignorées). Si rien n'est
+ * trouvé, on renvoie le texte nettoyé tel quel : JSON.parse lèvera alors
+ * une erreur propre, propagée comme ERROR_CODE.Other.
+ */
+function extractJsonObject(text: string): string {
+  const fenced = text.match(/```(?:json)?[^\S\n]*\n?([\s\S]*?)```/i)
+  const candidate = (fenced ? fenced[1] : text).trim()
+
+  const start = candidate.indexOf('{')
+  if (start === -1) return candidate
+
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (let i = start; i < candidate.length; i++) {
+    const ch = candidate[i]
+    if (inString) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '{') depth++
+    else if (ch === '}') {
+      depth--
+      if (depth === 0) return candidate.slice(start, i + 1)
+    }
+  }
+  return candidate
+}
+
+/**
  * LPB-1 : generateObject sur le endpoint chat répond en JSON mode (schéma dans
- * le system prompt + parse zod côté client). Si l appel échoue, un unique
- * retry en JSON mode texte (generateText + JSON.parse + validation zod).
+ * le system prompt + parse zod côté client). Si l appel échoue, on retente
+ * d abord sur le texte brut de l erreur (NoObjectGeneratedError.text) via
+ * extractJsonObject, puis un unique retry en JSON mode texte (generateText +
+ * extraction JSON + validation zod).
  */
 async function callModel(
   reduced: string,
@@ -223,7 +263,30 @@ async function callModel(
       providerOptions,
     })
     return ExtractedAd.parse(result.object)
-  } catch (_err) {
+  } catch (err) {
+    // LPB-4 : l'échec de generateObject n'est pas masqué — il est logué avec
+    // sa cause et le texte brut du modèle (NoObjectGeneratedError.text en
+    // ai v7) avant toute tentative de repli.
+    const cause = (err as { cause?: unknown })?.cause
+    const rawText = (err as { text?: unknown })?.text
+    PrettyLog.call(
+      `extractAd: generateObject a échoué pour ${platform}: ${(err as Error)?.message ?? err}` +
+        (cause ? ` (cause: ${String(cause)})` : '') +
+        (typeof rawText === 'string'
+          ? ` (texte brut: ${rawText.slice(0, 500)})`
+          : ''),
+      'yellow',
+    )
+    // LPB-4 : si le modèle a répondu mais generateObject n'a pas pu parser le
+    // texte (safeParseJSON ne strip pas les fences markdown), on retente via
+    // le même point unique extractJsonObject — sans second appel au modèle.
+    if (typeof rawText === 'string' && rawText.includes('{')) {
+      try {
+        return ExtractedAd.parse(JSON.parse(extractJsonObject(rawText)))
+      } catch {
+        // texte brut inutilisable : on passe au fallback generateText
+      }
+    }
     const result = await generateText({
       model,
       prompt:
@@ -234,7 +297,7 @@ async function callModel(
       maxRetries: 0,
       providerOptions,
     })
-    return ExtractedAd.parse(JSON.parse(result.text))
+    return ExtractedAd.parse(JSON.parse(extractJsonObject(result.text)))
   }
 }
 
