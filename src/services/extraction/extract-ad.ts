@@ -32,7 +32,10 @@ export const ExtractedAd = z.object({
     .string()
     .nullable()
     .describe('Ville et arrondissement, ex: "paris 5e (75005)"'),
-  description: z.string().nullable().describe("Description complete de l'annonce"),
+  description: z
+    .string()
+    .nullable()
+    .describe("Description complete de l'annonce"),
   price: z.number().nullable().describe('Loyer mensuel en euros, hors charges'),
   charges: z
     .number()
@@ -152,7 +155,9 @@ function reduceHtml(html: string): string {
     .join('\n\n')
 }
 
-const promptFor = (platform: WebsiteType): string => `Tu es un extracteur de donnees pour des annonces immobilieres francaises publiees sur ${platform}.
+const promptFor = (
+  platform: WebsiteType,
+): string => `Tu es un extracteur de donnees pour des annonces immobilieres francaises publiees sur ${platform}.
 A partir du contenu reduit d une page d annonce ci-dessous, extrais l objet annonce.
 Rules:
 - isRental = true UNIQUEMENT si la page est une annonce de location immobiliere (pas une vente, pas une page d accueil ou de recherche).
@@ -274,7 +279,9 @@ async function toAd(
         : undefined,
     hasCharges: extracted.hasCharges ?? undefined,
     rooms:
-      extracted.rooms != null ? cleanup.number(String(extracted.rooms)) : undefined,
+      extracted.rooms != null
+        ? cleanup.number(String(extracted.rooms))
+        : undefined,
     dpe: extracted.dpe ? cleanup.string(extracted.dpe) : null,
     furnished: extracted.furnished ?? undefined,
     renter: extracted.renter ? cleanup.string(extracted.renter) : undefined,

@@ -36,7 +36,10 @@ const rentalHtml = (marker: string): string => `
   </body></html>
 `
 
-const extractedRental = (marker: string, over: Record<string, unknown> = {}) => ({
+const extractedRental = (
+  marker: string,
+  over: Record<string, unknown> = {},
+) => ({
   isRental: true,
   id: `id-${marker}`,
   title: `Appartement 2 pièces ${marker}`,
@@ -96,7 +99,9 @@ describe('extractAd', () => {
       object: extractedRental('prix-bas', { price: 50 }),
     })
 
-    await expect(extractAd(rentalHtml('prix-bas'), 'pap')).rejects.toMatchObject({
+    await expect(
+      extractAd(rentalHtml('prix-bas'), 'pap'),
+    ).rejects.toMatchObject({
       error: ERROR_CODE.Price,
       msg: expect.stringContaining('50'),
     })
@@ -147,7 +152,9 @@ describe('extractAd', () => {
     mockGenerateObject.mockRejectedValue(new Error('down'))
     mockGenerateText.mockRejectedValue(new Error('still down'))
 
-    await expect(extractAd(rentalHtml('retry-ko'), 'foncia')).rejects.toMatchObject({
+    await expect(
+      extractAd(rentalHtml('retry-ko'), 'foncia'),
+    ).rejects.toMatchObject({
       error: ERROR_CODE.Other,
       msg: expect.stringContaining('still down'),
     })
