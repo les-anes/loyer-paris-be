@@ -27,7 +27,6 @@ async function runTransformBaseOpCsvToJsonScript(
     const { stdout, stderr } = await exec(
       `npm run base-op-csv-to-json -- csv=${fileName} city=${city.replaceAll(' ', '-')}`,
     )
-
     if (stderr) {
       console.error('stderr:', stderr)
     }
