@@ -48,6 +48,32 @@ describe('selectHighestExceedingAd', () => {
     expect(selectHighestExceedingAd([])).toBeUndefined()
   })
 
+  it('selects 600 euros even when larger excesses are present', () => {
+    const candidates = [600.01, 600, 450, 900].map((excess) => ({
+      city: 'Paris',
+      website: 'leboncoin',
+      observedPrice: 900 + excess,
+      maxPrice: 900,
+      excess,
+    }))
+
+    expect(selectHighestExceedingAd(candidates)).toEqual(candidates[1])
+  })
+
+  it.each([600.01, 900])('excludes an excess of %s euros', (excess) => {
+    expect(
+      selectHighestExceedingAd([
+        {
+          city: 'Paris',
+          website: 'leboncoin',
+          observedPrice: 900 + excess,
+          maxPrice: 900,
+          excess,
+        },
+      ]),
+    ).toBeUndefined()
+  })
+
   it('does not publish when none of the seven territories has an eligible ad', async () => {
     jest.mocked(getShamefulAdsData).mockResolvedValue([])
     const fetch = jest.spyOn(global, 'fetch')

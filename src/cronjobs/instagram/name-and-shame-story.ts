@@ -7,6 +7,7 @@ import { AvailableMainCities } from '@services/city-config/main-cities'
 import { PrettyLog } from '@services/helpers/pretty-log'
 
 const MIN_EXCESS = 100
+const MAX_EXCESS = 600
 const TERRITORIES: [AvailableMainCities, string][] = [
   ['paris', 'Paris'],
   ['lille', 'Lille'],
@@ -44,6 +45,7 @@ export const selectHighestExceedingAd = (
   candidates.reduce<StoryCandidate | undefined>(
     (highest, candidate) =>
       candidate.excess > MIN_EXCESS &&
+      candidate.excess <= MAX_EXCESS &&
       (!highest || candidate.excess > highest.excess)
         ? candidate
         : highest,
@@ -70,7 +72,7 @@ export class NameAndShameStory {
 
     if (!candidate) {
       PrettyLog.call(
-        `Name and shame story: no ad exceeding ${MIN_EXCESS} € in the last 24 hours`,
+        `Name and shame story: no ad with excess > ${MIN_EXCESS} € and <= ${MAX_EXCESS} € in the last 24 hours`,
         'yellow',
       )
       return

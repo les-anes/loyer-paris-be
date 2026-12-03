@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "watch": "tsc --watch & nodemon ./build/src/index.js",
-    "build": "rimraf ./build && tsc",
+    "build": "rimraf ./build && tsc && cp -R src/assets build/src/assets",
     "build:prod": "npm run build",
     "prod": "node ./build/src/index.js",
     "start": "npm run prod",
