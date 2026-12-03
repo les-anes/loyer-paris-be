@@ -9,6 +9,23 @@ export class LeboncoinScraping {
       virtualConsole: virtualConsole(),
     }).window
 
+    // Only inspect the listing breadcrumb: recommendation links can point to
+    // other categories and must not affect the current ad's classification.
+    const categories = [
+      ...document.querySelectorAll<HTMLAnchorElement>(
+        '[data-spark-component="breadcrumb"] a[href], [itemtype="https://schema.org/BreadcrumbList"] a[href]',
+      ),
+    ]
+      .map((link) => {
+        const pathname = new URL(link.href, 'https://www.leboncoin.fr').pathname
+        return pathname.match(/^\/(?:c|cl)\/([^/]+)/)?.[1]
+      })
+      .filter(Boolean)
+
+    if (categories.length > 0 && !categories.includes('locations')) {
+      return null
+    }
+
     const subject = document.querySelector('[data-qa-id=adview_title]')
     const body = document.querySelector(
       '[data-qa-id=adview_description_container]',
