@@ -36,7 +36,12 @@ export const ExtractedAd = z.object({
     .string()
     .nullable()
     .describe("Description complete de l'annonce"),
-  price: z.number().nullable().describe('Loyer mensuel en euros, hors charges'),
+  price: z
+    .number()
+    .nullable()
+    .describe(
+      'Prix mensuel affiche en euros, tel quel (charges comprises ou non selon hasCharges)',
+    ),
   charges: z
     .number()
     .nullable()
@@ -76,6 +81,8 @@ const PRICE_MIN = 100
 const PRICE_MAX = 20_000
 const SURFACE_MIN = 5
 const SURFACE_MAX = 500
+// ~8k tokens * ~4 caracteres/token, vu un cas à 20k tokens dans le spike LPB-1.
+const MAX_REDUCED_CHARS = 32_000
 
 /** Petits LRU en mémoire : clé -> valeur, TTL 24h, éviction du plus ancien. */
 class LruCache<K, V> {
@@ -146,13 +153,16 @@ function reduceHtml(html: string): string {
   const main = document.querySelector('main') ?? document.body
   const text = (main?.textContent ?? '').replace(/\s+/g, ' ').trim()
 
-  return [
+  const reduced = [
     jsonLd ? `JSON-LD:\n${jsonLd}` : '',
     nextData ? `__NEXT_DATA__:\n${nextData}` : '',
     text ? `TEXT:\n${text}` : '',
   ]
     .filter(Boolean)
     .join('\n\n')
+
+  // Cap ~8k tokens (le spike LPB-1 a vu un cas à 20k) : 1 token ~ 4 caracteres.
+  return reduced.slice(0, MAX_REDUCED_CHARS)
 }
 
 const promptFor = (
@@ -161,9 +171,9 @@ const promptFor = (
 A partir du contenu reduit d une page d annonce ci-dessous, extrais l objet annonce.
 Rules:
 - isRental = true UNIQUEMENT si la page est une annonce de location immobiliere (pas une vente, pas une page d accueil ou de recherche).
-- price = loyer mensuel en euros (nombre, sans "€" ni espaces).
+- price = prix mensuel AFFICHE en euros, tel quel, charges comprises ou non (le pipeline helpers/charges.ts soustrait ensuite les charges : ne deduis rien toi-meme) (nombre, sans "€" ni espaces).
 - charges = montant des charges si un montant est donne, sinon null.
-- hasCharges = true si le prix affiche inclut les charges ("charges comprises"), sinon false.
+- hasCharges = true si le prix affiche inclut DEJA les charges ("charges comprises"), sinon false.
 - rooms = nombre de pieces (nombre entier).
 - surface = surface en m2 (nombre).
 - dpe = lettre de la classe energetique (A-G).
@@ -171,7 +181,7 @@ Rules:
 - renter = type d annonceur ("Particulier", "Agence", ...).
 - yearBuilt = annee de construction si mentionnee, sinon null.
 - isHouse = true si c est une maison, false si c est un appartement.
-- id = identifiant de l annonce si present dans les donnees structurees ou le texte, sinon null.
+- id = identifiant de l annonce UNIQUEMENT s il est visible dans l URL ou les donnees structurees de la page, sinon null. Ne l invente jamais (l id faisant foi vient du body de la requete, pose par l appelant).
 - Ne invente rien : null quand l info est absente.
 
 CONTENU:
