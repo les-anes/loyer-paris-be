@@ -4,7 +4,7 @@ import {
 } from '@services/helpers/year-built'
 import { closeDbConnections } from '@test-utils/website-test-harness'
 import { AvailableCities } from '../classic-cities'
-import { AvailableMainCities } from '../main-cities'
+import { AvailableMainCities, CITIES, RentControlPeriod } from '../main-cities'
 import {
   canHaveHouse,
   coordinates,
@@ -153,13 +153,41 @@ describe('city-selectors — config statique des villes', () => {
       expect(dateBuiltRange('paris')).toBe(DATE_RANGE_END_IN_1990)
     })
 
-    it('rentControlPeriods expose les arrêtés, la période en cours sans borne de fin', () => {
+    it('rentControlPeriods expose les arrêtés configurés', () => {
       const periods = rentControlPeriods('lyon')
 
       expect(periods.length).toBeGreaterThan(0)
-      expect(periods.at(-1)).toMatchObject({ start: expect.any(String) })
-      expect(periods.at(-1).end).toBeUndefined()
+      expect(periods.at(-1)).toMatchObject({
+        start: expect.any(String),
+        file: expect.any(String),
+      })
     })
+
+    it.each([undefined, '2027-10-31'])(
+      'rentControlPeriods conserve la borne de fin configurée : %s',
+      (end) => {
+        const configuredPeriods: RentControlPeriod[] = [
+          {
+            start: '2026-11-01',
+            ...(end ? { end } : {}),
+            file: 'encadrements_test.json',
+          },
+        ]
+        const config = jest.replaceProperty(CITIES, 'lyon', {
+          ...CITIES.lyon,
+          rentControlPeriods: configuredPeriods,
+        })
+
+        try {
+          const periods = rentControlPeriods('lyon')
+
+          expect(periods).toEqual(configuredPeriods)
+          expect(periods.at(-1).end).toBe(end)
+        } finally {
+          config.restore()
+        }
+      },
+    )
   })
 
   describe('identité administrative', () => {
