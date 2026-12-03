@@ -120,8 +120,30 @@ const extractCache = new LruCache<string, Ad | null>(
   CACHE_TTL_MS,
 )
 
+/**
+ * LPB-5 : sur leboncoin, __NEXT_DATA__ embarque tout pageProps (dictionnaire
+ * i18n messages, confidence, libertyData...) qui dwarf props.pageProps.ad.
+ * On ne garde que props.pageProps.ad, re-sérialisé ; si absent ou illisible,
+ * on retombe sur le contenu brut. Les autres plateformes gardent le blob
+ * complet : leur schéma __NEXT_DATA__ n'est pas vérifié.
+ */
+function trimNextData(nextData: string, platform: WebsiteType): string {
+  if (platform !== 'leboncoin') return nextData
+  try {
+    const ad = (
+      JSON.parse(nextData) as {
+        props?: { pageProps?: { ad?: unknown } }
+      }
+    )?.props?.pageProps?.ad
+    if (ad != null && typeof ad === 'object') return JSON.stringify(ad)
+  } catch {
+    // JSON illisible : on garde le contenu brut.
+  }
+  return nextData
+}
+
 /** Strip script/style/nav/footer, keep main text + JSON-LD + __NEXT_DATA__. */
-function reduceHtml(html: string): string {
+function reduceHtml(html: string, platform: WebsiteType): string {
   const { document } = new JSDOM(html, {
     virtualConsole: virtualConsole(),
   }).window
@@ -132,8 +154,10 @@ function reduceHtml(html: string): string {
     .map((s) => s.textContent ?? '')
     .filter(Boolean)
     .join('\n')
-  const nextData =
-    document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? ''
+  const nextData = trimNextData(
+    document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? '',
+    platform,
+  )
 
   // On capture d'abord les données structurées, puis on retire TOUS les
   // scripts du DOM : body.textContent réinclurait sinon leur contenu une
@@ -389,7 +413,7 @@ export async function extractAd(
   html: string,
   platform: WebsiteType,
 ): Promise<Ad | null> {
-  const reduced = reduceHtml(html)
+  const reduced = reduceHtml(html, platform)
   // Clé de cache sur le réduit NON tronqué : deux pages partageant leurs
   // 32k premiers caractères ne doivent pas partager une entrée de cache.
   const key = createHash('sha256').update(reduced).digest('hex')
