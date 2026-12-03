@@ -85,4 +85,21 @@ describe('selectHighestExceedingAd', () => {
     expect(fetch).not.toHaveBeenCalled()
     fetch.mockRestore()
   })
+
+  it('prevents overlapping runs and allows another run after completion', async () => {
+    let finishQueries: (ads: []) => void
+    const pendingQueries = new Promise<[]>((resolve) => {
+      finishQueries = resolve
+    })
+    jest.mocked(getShamefulAdsData).mockReturnValue(pendingQueries)
+
+    const firstRun = new NameAndShameStory().call()
+    await expect(new NameAndShameStory().call()).rejects.toThrow(
+      'already running',
+    )
+
+    finishQueries([])
+    await expect(firstRun).resolves.toBe('skipped')
+    await expect(new NameAndShameStory().call()).resolves.toBe('skipped')
+  })
 })

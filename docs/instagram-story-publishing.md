@@ -59,6 +59,27 @@ L'image générée est conservée après le run, jusqu'à ce qu'une exécution s
 
 L'image est générée sans IA, au moment du cron. Meta doit pouvoir la télécharger depuis l'URL publique HTTPS fournie. Le fichier est un JPEG de Story vertical 1080 × 1920 ; le cron crée un conteneur `STORIES`, attend son état `FINISHED`, puis le publie avec `media_publish`.
 
+## Déclencher manuellement depuis la production
+
+Reconstruire l'image Docker et recréer le conteneur avec cette version. Le Dockerfile lance désormais directement Node comme processus principal (PID 1), afin qu'il reçoive le signal `SIGUSR2`. Ne pas remplacer cette commande par `npm start` dans la configuration de déploiement.
+
+Depuis l'hôte Docker :
+
+```sh
+docker kill --signal=USR2 <nom-du-conteneur>
+docker logs --since 2m -f <nom-du-conteneur>
+```
+
+Ou depuis un shell déjà ouvert dans le conteneur :
+
+```sh
+kill -USR2 1
+```
+
+Le serveur intercepte ce signal et déclenche la publication réelle d'une Story, sans s'arrêter. L'image est générée dans le processus qui sert `latest.jpg`, afin que Meta télécharge le nouveau visuel depuis l'URL publique configurée. Aucune route HTTP de déclenchement n'est exposée.
+
+Le résultat est écrit dans les logs : publication réussie, absence d'annonce éligible ou erreur. Une seule publication à la fois est autorisée dans le processus, y compris pour le cron. L'envoi du signal ne confirme pas à lui seul la publication ; vérifier les logs et Instagram avant de relancer pour éviter une publication en double.
+
 ## Documentation officielle Meta
 
 - [Instagram API with Unified Login — Get Started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started) — emplacement de la configuration, permissions, token de test, récupération des IDs.

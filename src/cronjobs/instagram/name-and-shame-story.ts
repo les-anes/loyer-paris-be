@@ -53,7 +53,22 @@ export const selectHighestExceedingAd = (
   )
 
 export class NameAndShameStory {
-  async call(): Promise<void> {
+  private static running = false
+
+  async call(): Promise<'published' | 'skipped'> {
+    if (NameAndShameStory.running) {
+      throw new Error('An Instagram Story publication is already running')
+    }
+
+    NameAndShameStory.running = true
+    try {
+      return await this.publish()
+    } finally {
+      NameAndShameStory.running = false
+    }
+  }
+
+  private async publish(): Promise<'published' | 'skipped'> {
     const adsByTerritory = await Promise.all(
       TERRITORIES.map(async ([city, label]) => {
         const ads = await getShamefulAdsData(city, MIN_EXCESS)
@@ -75,7 +90,7 @@ export class NameAndShameStory {
         `Name and shame story: no ad with excess > ${MIN_EXCESS} € and <= ${MAX_EXCESS} € in the last 24 hours`,
         'yellow',
       )
-      return
+      return 'skipped'
     }
 
     const accessToken = process.env.INSTAGRAM_ACCESS_TOKEN
@@ -182,5 +197,7 @@ export class NameAndShameStory {
     if (!publishedMedia.id) {
       throw new Error('Instagram Graph API did not return a published media ID')
     }
+
+    return 'published'
   }
 }
