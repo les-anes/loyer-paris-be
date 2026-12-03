@@ -33,6 +33,7 @@
   "author": "Aymeric & Thomas",
   "license": "ISC",
   "dependencies": {
+    "@ai-sdk/deepseek": "^1.0.71",
     "@mapbox/geojson-rewind": "^0.5.2",
     "@sentry/cli": "^2.41.1",
     "@sentry/node": "^7.112.2",
