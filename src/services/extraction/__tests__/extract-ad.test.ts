@@ -349,3 +349,128 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
     expect(mockGenerateText).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () => {
+  // Fixture leboncoin-like construit à la main : un gros dictionnaire i18n
+  // dans pageProps.messages + pageProps.ad. Le marqueur unique dans messages
+  // sert à prouver que le contenu i18n n'atteint jamais le modèle.
+  const leboncoinHtml = (marker: string): string => {
+    const messages: Record<string, string> = {}
+    for (let i = 0; i < 200; i++) {
+      messages[`i18n.key.${i}.${marker}`] =
+        `message de traduction ${i} ${marker} lorem ipsum dolor sit amet`
+    }
+    const nextData = {
+      props: {
+        pageProps: {
+          messages,
+          confidence: { level: 'high', score: 0.99 },
+          libertyData: { tracking: { foo: marker } },
+          ad: {
+            id: 3300053897,
+            subject: `Appartement 2 pièces ${marker}`,
+            body: `Bel appartement lumineux, charges comprises. ${marker}`,
+            price: [1103],
+            attributes: {
+              square: 26,
+              rooms: 2,
+              furnished: 1,
+              energy_rate: 'd',
+              charges_included: 1,
+            },
+            owner: { type: 'pro' },
+            location: { zipcode: '75010' },
+          },
+        },
+      },
+    }
+    return `
+  <html><body>
+    <main>
+      <h1>Appartement 2 pièces ${marker}</h1>
+      <div>1 103 € / mois, charges comprises</div>
+      <div>26 m²</div>
+    </main>
+    <script id="__NEXT_DATA__" type="application/json">${JSON.stringify(nextData)}</script>
+  </body></html>
+`
+  }
+
+  const lastPrompt = (): string =>
+    mockGenerateObject.mock.calls[mockGenerateObject.mock.calls.length - 1][0]
+      .prompt as string
+
+  it('envoie au modèle uniquement pageProps.ad, sans le dictionnaire messages', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('lpb5-ad', {
+        id: '3300053897',
+        price: 1103,
+        hasCharges: true,
+        surface: 26,
+        rooms: 2,
+        furnished: true,
+        dpe: 'd',
+        renter: 'pro',
+        postalCode: '75010',
+      }),
+    })
+    const html = leboncoinHtml('lpb5-ad')
+
+    const ad = await extractAd(html, 'leboncoin')
+
+    const prompt = lastPrompt()
+    // les champs de l'annonce sont présents dans l'entrée réduite
+    expect(prompt).toContain('__NEXT_DATA__:')
+    expect(prompt).toContain('3300053897')
+    expect(prompt).toContain('1103')
+    expect(prompt).toContain('"square":26')
+    expect(prompt).toContain('"rooms":2')
+    expect(prompt).toContain('"furnished":1')
+    expect(prompt).toContain('"energy_rate":"d"')
+    expect(prompt).toContain('"charges_included":1')
+    expect(prompt).toContain('"type":"pro"')
+    expect(prompt).toContain('"zipcode":"75010"')
+    // aucun contenu du dictionnaire i18n ni des autres pageProps
+    expect(prompt).not.toContain('i18n.key.')
+    expect(prompt).not.toContain('confidence')
+    expect(prompt).not.toContain('libertyData')
+    expect(prompt).not.toContain('message de traduction')
+    // l'entrée réduite est much smaller que le HTML brut
+    expect(prompt.length).toBeLessThan(html.length / 4)
+    // la sémantique charges comprises (1103) traverse la réduction intacte
+    expect(ad).toMatchObject({
+      id: '3300053897',
+      price: 1103,
+      hasCharges: true,
+    })
+  })
+
+  it('garde le __NEXT_DATA__ brut quand pageProps.ad est absent', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('lpb5-noad', { price: 1200 }),
+    })
+    const nextData = {
+      props: { pageProps: { messages: { cle: 'VALEUR_MESSAGES_LPB5_NOAD' } } },
+    }
+    const html = `<html><body><main>texte ${'lpb5-noad'}</main>
+      <script id="__NEXT_DATA__" type="application/json">${JSON.stringify(nextData)}</script>
+    </body></html>`
+
+    await extractAd(html, 'leboncoin')
+
+    expect(lastPrompt()).toContain('VALEUR_MESSAGES_LPB5_NOAD')
+  })
+
+  it('garde le __NEXT_DATA__ brut quand le JSON est illisible', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('lpb5-badjson', { price: 1200 }),
+    })
+    const html = `<html><body><main>texte lpb5-badjson</main>
+      <script id="__NEXT_DATA__" type="application/json">{ "props": oops }</script>
+    </body></html>`
+
+    await extractAd(html, 'leboncoin')
+
+    expect(lastPrompt()).toContain('{ "props": oops }')
+  })
+})

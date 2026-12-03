@@ -120,6 +120,26 @@ const extractCache = new LruCache<string, Ad | null>(
   CACHE_TTL_MS,
 )
 
+/**
+ * LPB-5 : sur leboncoin, __NEXT_DATA__ embarque tout pageProps (dictionnaire
+ * i18n messages, confidence, libertyData...) qui dwarf props.pageProps.ad.
+ * On ne garde que props.pageProps.ad, re-sérialisé ; si absent ou illisible,
+ * on retombe sur le contenu brut (comportement LPB-2/3/4).
+ */
+function trimNextData(nextData: string): string {
+  try {
+    const ad = (
+      JSON.parse(nextData) as {
+        props?: { pageProps?: { ad?: unknown } }
+      }
+    )?.props?.pageProps?.ad
+    if (ad != null && typeof ad === 'object') return JSON.stringify(ad)
+  } catch {
+    // JSON illisible : on garde le contenu brut.
+  }
+  return nextData
+}
+
 /** Strip script/style/nav/footer, keep main text + JSON-LD + __NEXT_DATA__. */
 function reduceHtml(html: string): string {
   const { document } = new JSDOM(html, {
@@ -132,8 +152,9 @@ function reduceHtml(html: string): string {
     .map((s) => s.textContent ?? '')
     .filter(Boolean)
     .join('\n')
-  const nextData =
-    document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? ''
+  const nextData = trimNextData(
+    document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? '',
+  )
 
   // On capture d'abord les données structurées, puis on retire TOUS les
   // scripts du DOM : body.textContent réinclurait sinon leur contenu une
