@@ -473,4 +473,20 @@ describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () =>
 
     expect(lastPrompt()).toContain('{ "props": oops }')
   })
+
+  it('garde le __NEXT_DATA__ complet (messages inclus) pour une plateforme non-leboncoin', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('lpb5-autre', { price: 1200 }),
+    })
+    const html = leboncoinHtml('lpb5-autre')
+
+    await extractAd(html, 'bienici')
+
+    const prompt = lastPrompt()
+    // plateforme non leboncoin : aucun trim, le dictionnaire i18n passe tel quel
+    expect(prompt).toContain('i18n.key.')
+    expect(prompt).toContain('message de traduction')
+    expect(prompt).toContain('libertyData')
+    expect(prompt).toContain('3300053897')
+  })
 })
