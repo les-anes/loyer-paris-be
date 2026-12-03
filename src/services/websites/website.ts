@@ -42,8 +42,10 @@ export type WebsiteType = (typeof WEBSITE_LIST)[number]
 
 export abstract class Website {
   website: WebsiteType = null
-  /** Type d'annonceur propre au site, utilisé quand la page ne le précise pas. */
+  /** Type d'annonceur forcé pour ce site (prioritaire sur celui extrait). */
   renter: string = null
+  /** Type d'annonceur de repli quand la page n'en montre aucun. */
+  defaultRenter: string = null
   body: Body = null
   res: Response = null
 
@@ -99,7 +101,7 @@ export abstract class Website {
     return {
       ...ad,
       id: this.body.id,
-      renter: this.renter ?? ad.renter ?? undefined,
+      renter: this.renter ?? ad.renter ?? this.defaultRenter ?? undefined,
     }
   }
 

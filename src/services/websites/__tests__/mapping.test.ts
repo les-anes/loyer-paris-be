@@ -56,24 +56,24 @@ type WebsiteCtor = new (
   props: { body: Body; id?: string },
 ) => Website
 
-// [classe, website, renter de repli configuré sur le site]
-const SITES: Array<[WebsiteCtor, WebsiteType, string]> = [
-  [Avendrealouer, 'avendrealouer', null],
-  [BellesDemeures, 'bellesdemeures', null],
-  [BienIci, 'bienici', null],
-  [Facebook, 'facebook', PARTICULIER],
-  [Fnaim, 'fnaim', null],
-  [Foncia, 'foncia', 'foncia'],
-  [Gensdeconfiance, 'gensdeconfiance', PARTICULIER],
-  [LeBonCoin, 'leboncoin', null],
-  [LeFigaro, 'lefigaro', null],
-  [Locservice, 'locservice', PARTICULIER],
-  [LogicImmo, 'logicimmo', null],
-  [LuxResidence, 'luxresidence', null],
-  [Orpi, 'orpi', null],
-  [Pap, 'pap', PARTICULIER],
-  [SeLoger, 'seloger', null],
-  [Superimmo, 'superimmo', null],
+// [classe, website, renter forcé, renter de repli] configurés sur le site
+const SITES: Array<[WebsiteCtor, WebsiteType, string, string]> = [
+  [Avendrealouer, 'avendrealouer', null, null],
+  [BellesDemeures, 'bellesdemeures', null, null],
+  [BienIci, 'bienici', null, null],
+  [Facebook, 'facebook', PARTICULIER, null],
+  [Fnaim, 'fnaim', null, null],
+  [Foncia, 'foncia', 'foncia', null],
+  [Gensdeconfiance, 'gensdeconfiance', PARTICULIER, null],
+  [LeBonCoin, 'leboncoin', null, PARTICULIER],
+  [LeFigaro, 'lefigaro', null, null],
+  [Locservice, 'locservice', PARTICULIER, null],
+  [LogicImmo, 'logicimmo', null, PARTICULIER],
+  [LuxResidence, 'luxresidence', null, null],
+  [Orpi, 'orpi', null, null],
+  [Pap, 'pap', PARTICULIER, null],
+  [SeLoger, 'seloger', null, null],
+  [Superimmo, 'superimmo', null, null],
 ]
 
 const withBody = (
@@ -91,83 +91,86 @@ const withBody = (
   })
 
 describe('Website.mapping — couture extractAd, tous sites', () => {
-  describe.each(SITES)('%s', (WebsiteClass, website, renterFallback) => {
-    it('décode le body et passe le HTML à extractAd avec la plateforme', async () => {
-      mockExtractAd.mockResolvedValue(fakeAd())
+  describe.each(SITES)(
+    '%s',
+    (WebsiteClass, website, renterForced, renterDefault) => {
+      it('décode le body et passe le HTML à extractAd avec la plateforme', async () => {
+        mockExtractAd.mockResolvedValue(fakeAd())
 
-      await withBody(WebsiteClass).mapping()
+        await withBody(WebsiteClass).mapping()
 
-      expect(mockExtractAd).toHaveBeenCalledTimes(1)
-      expect(mockExtractAd).toHaveBeenCalledWith(HTML, website)
-    })
-
-    it('rend l’Ad extrait en posant l’id du body', async () => {
-      mockExtractAd.mockResolvedValue(
-        fakeAd({ id: 'id-de-la-page', price: 1200, surface: 45 }),
-      )
-
-      const ad = await withBody(WebsiteClass).mapping()
-
-      expect(ad).toMatchObject({
-        id: '234523',
-        cityLabel: 'paris 11e (75011)',
-        price: 1200,
-        surface: 45,
-      })
-    })
-
-    it('prend le renter du site quand il est configuré, sinon celui extrait', async () => {
-      mockExtractAd.mockResolvedValue(fakeAd({ renter: 'Agence' }))
-      await expect(withBody(WebsiteClass).mapping()).resolves.toMatchObject({
-        renter: renterFallback ?? 'Agence',
+        expect(mockExtractAd).toHaveBeenCalledTimes(1)
+        expect(mockExtractAd).toHaveBeenCalledWith(HTML, website)
       })
 
-      mockExtractAd.mockResolvedValue(fakeAd({ renter: undefined }))
-      const ad = await withBody(WebsiteClass).mapping()
-      expect(ad.renter).toBe(renterFallback ?? undefined)
-    })
+      it('rend l’Ad extrait en posant l’id du body', async () => {
+        mockExtractAd.mockResolvedValue(
+          fakeAd({ id: 'id-de-la-page', price: 1200, surface: 45 }),
+        )
 
-    it('refuse une annonce sans identifiant sans appeler le modèle', async () => {
-      await expect(
-        withBody(WebsiteClass, { id: undefined }).mapping(),
-      ).rejects.toEqual({
-        error: ERROR_CODE.Minimal,
-        msg: `no more id for ${website}/chrome`,
+        const ad = await withBody(WebsiteClass).mapping()
+
+        expect(ad).toMatchObject({
+          id: '234523',
+          cityLabel: 'paris 11e (75011)',
+          price: 1200,
+          surface: 45,
+        })
       })
 
-      expect(mockExtractAd).not.toHaveBeenCalled()
-    })
+      it('prend le renter forcé du site, sinon celui extrait, sinon le repli du site', async () => {
+        mockExtractAd.mockResolvedValue(fakeAd({ renter: 'Agence' }))
+        await expect(withBody(WebsiteClass).mapping()).resolves.toMatchObject({
+          renter: renterForced ?? 'Agence',
+        })
 
-    it('refuse une annonce déjà épuisée sans appeler le modèle', async () => {
-      await expect(
-        withBody(WebsiteClass, { noMoreData: true }).mapping(),
-      ).rejects.toEqual({
-        error: ERROR_CODE.Minimal,
-        msg: `no more data for ${website}/chrome`,
+        mockExtractAd.mockResolvedValue(fakeAd({ renter: undefined }))
+        const ad = await withBody(WebsiteClass).mapping()
+        expect(ad.renter).toBe(renterForced ?? renterDefault ?? undefined)
       })
 
-      expect(mockExtractAd).not.toHaveBeenCalled()
-    })
+      it('refuse une annonce sans identifiant sans appeler le modèle', async () => {
+        await expect(
+          withBody(WebsiteClass, { id: undefined }).mapping(),
+        ).rejects.toEqual({
+          error: ERROR_CODE.Minimal,
+          msg: `no more id for ${website}/chrome`,
+        })
 
-    it('refuse une page non locative (extractAd rend null)', async () => {
-      mockExtractAd.mockResolvedValue(null)
-
-      await expect(withBody(WebsiteClass).mapping()).rejects.toEqual({
-        error: ERROR_CODE.Other,
-        msg: 'not a rent',
-      })
-    })
-
-    it('propage l’erreur levée par extractAd', async () => {
-      mockExtractAd.mockRejectedValue({
-        error: ERROR_CODE.Price,
-        msg: 'extractAd: prix hors bornes',
+        expect(mockExtractAd).not.toHaveBeenCalled()
       })
 
-      await expect(withBody(WebsiteClass).mapping()).rejects.toEqual({
-        error: ERROR_CODE.Price,
-        msg: 'extractAd: prix hors bornes',
+      it('refuse une annonce déjà épuisée sans appeler le modèle', async () => {
+        await expect(
+          withBody(WebsiteClass, { noMoreData: true }).mapping(),
+        ).rejects.toEqual({
+          error: ERROR_CODE.Minimal,
+          msg: `no more data for ${website}/chrome`,
+        })
+
+        expect(mockExtractAd).not.toHaveBeenCalled()
       })
-    })
-  })
+
+      it('refuse une page non locative (extractAd rend null)', async () => {
+        mockExtractAd.mockResolvedValue(null)
+
+        await expect(withBody(WebsiteClass).mapping()).rejects.toEqual({
+          error: ERROR_CODE.Other,
+          msg: 'not a rent',
+        })
+      })
+
+      it('propage l’erreur levée par extractAd', async () => {
+        mockExtractAd.mockRejectedValue({
+          error: ERROR_CODE.Price,
+          msg: 'extractAd: prix hors bornes',
+        })
+
+        await expect(withBody(WebsiteClass).mapping()).rejects.toEqual({
+          error: ERROR_CODE.Price,
+          msg: 'extractAd: prix hors bornes',
+        })
+      })
+    },
+  )
 })
