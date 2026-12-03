@@ -78,8 +78,7 @@ export async function createInstagramStoryImage(
   }
 
   const overlays = await Promise.all([
-    text('encadrement', 80, 158, 44, yellow, true),
-    text('des loyers', 80, 207, 32, yellow),
+    text('Encadrement', 80, 158, 44, yellow, true),
     text('LE REPÉRAGE DU JOUR', 80, 312, 24, grey),
     text(data.city, 80, 370, 80, white, true),
     text(`Source : ${data.website}`, 80, 484, 30, grey),
