@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /**
- * LPB-1 spike — DeepSeek Flash structured output via `generateObject` (ai v5 + zod 4).
+ * LPB-1 spike — DeepSeek Flash structured output via `generateObject` (ai v7 + zod 4).
  *
  * Throwaway script, not wired into production. For each fixture payload under
  * src/services/websites/*\/__tests__\/*-payload.json it:
@@ -22,6 +22,11 @@ import path from 'path'
 import { z } from 'zod'
 
 const MODEL_ID = process.env.DEEPSEEK_MODEL ?? 'deepseek-flash'
+// DEEPSEEK_ENDPOINT=responses uses the Responses API endpoint, which supports
+// native json_schema structured outputs; the default chat endpoint only does
+// JSON mode (schema injected into the system prompt).
+const ENDPOINT: 'chat' | 'responses' =
+  process.env.DEEPSEEK_ENDPOINT === 'responses' ? 'responses' : 'chat'
 // deepseek-flash is a V4 model: the provider enables thinking by default.
 // DEEPSEEK_THINKING=disabled maps to providerOptions.deepseek.thinking.type='disabled'.
 const THINKING: 'default' | 'disabled' =
@@ -71,7 +76,8 @@ interface FixtureReport {
   site: string
   htmlBytes: number
   reducedChars: number
-  mode: 'json-mode' | 'json-fallback' | 'error'
+  mode: 'structured-output' | 'json-mode' | 'json-fallback' | 'error'
+  warnings?: unknown
   error?: string
   latencyMs?: number
   usage?: {
@@ -173,26 +179,58 @@ Rules:
 CONTENU:
 `
 
-// ai v5 generateObject has no tool mode: it always sends
-// responseFormat {type:'json', schema} to the model. The DeepSeek provider
-// hardcodes supportsStructuredOutputs=false, so the wire format is
-// response_format {type:'json_object'} + an injected system prompt carrying
-// the JSON schema, and validation is a client-side zod parse.
-// Mode label 'json-mode' reflects that; it is NOT json_schema structured output.
+// ai v7 generateObject always sends responseFormat {type:'json', schema}.
+// On the chat endpoint the DeepSeek provider answers with a compatibility
+// warning (schema injected into the system prompt, wire format json_object);
+// on the responses endpoint there is no warning and json_schema is used
+// natively. The mode label is derived from the returned warnings.
+function pickModel(deepseek: ReturnType<typeof createDeepSeek>) {
+  return ENDPOINT === 'responses'
+    ? deepseek.responses(MODEL_ID)
+    : deepseek(MODEL_ID)
+}
+
+function usageOf(usage: {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  outputTokenDetails?: { reasoningTokens?: number }
+}) {
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    reasoningTokens: usage.outputTokenDetails?.reasoningTokens,
+    totalTokens: usage.totalTokens,
+  }
+}
+
 async function extractJsonMode(
   deepseek: ReturnType<typeof createDeepSeek>,
   input: string,
 ) {
   const start = Date.now()
   const result = await generateObject({
-    model: deepseek(MODEL_ID),
+    model: pickModel(deepseek),
     schema: adSchema,
     prompt: PROMPT + input,
     providerOptions,
   })
+  const warnings = (result as { warnings?: unknown }).warnings
+  const jsonCompatWarning = Array.isArray(warnings)
+    ? warnings.some(
+        (w) =>
+          typeof w === 'object' &&
+          w !== null &&
+          (w as { feature?: string }).feature === 'responseFormat JSON schema',
+      )
+    : false
   return {
     object: result.object as AdObject,
-    usage: result.usage,
+    usage: usageOf(result.usage),
+    warnings,
+    mode: (jsonCompatWarning ? 'json-mode' : 'structured-output') as
+      | 'json-mode'
+      | 'structured-output',
     latencyMs: Date.now() - start,
   }
 }
@@ -203,7 +241,7 @@ async function extractJsonFallback(
 ) {
   const start = Date.now()
   const result = await generateText({
-    model: deepseek(MODEL_ID),
+    model: pickModel(deepseek),
     prompt:
       PROMPT +
       '\nReponds UNIQUEMENT avec un objet JSON valide conforme au schema (cles: id, title, cityLabel, description, price, charges, rooms, surface, dpe, furnished, renter, yearBuilt), sans texte autour.\n\n' +
@@ -211,7 +249,11 @@ async function extractJsonFallback(
     providerOptions,
   })
   const parsed = adSchema.parse(JSON.parse(result.text))
-  return { object: parsed, usage: result.usage, latencyMs: Date.now() - start }
+  return {
+    object: parsed,
+    usage: usageOf(result.usage),
+    latencyMs: Date.now() - start,
+  }
 }
 
 function diffFields(extracted: AdObject, expected: Record<string, unknown>) {
@@ -251,30 +293,21 @@ async function main() {
 
     try {
       const res = await extractJsonMode(deepseek, reduced)
-      report.mode = 'json-mode'
+      report.mode = res.mode
+      report.warnings = res.warnings
       report.latencyMs = res.latencyMs
-      report.usage = {
-        inputTokens: res.usage.inputTokens,
-        outputTokens: res.usage.outputTokens,
-        reasoningTokens: res.usage.reasoningTokens,
-        totalTokens: res.usage.totalTokens,
-      }
+      report.usage = res.usage
       report.extracted = res.object
     } catch (err) {
       try {
         const fb = await extractJsonFallback(deepseek, reduced)
         report.mode = 'json-fallback'
-        report.error = `json-mode failed: ${(err as Error).message}; fallback ok`
+        report.error = `generateObject failed: ${(err as Error).message}; fallback ok`
         report.latencyMs = fb.latencyMs
-        report.usage = {
-          inputTokens: fb.usage.inputTokens,
-          outputTokens: fb.usage.outputTokens,
-          reasoningTokens: fb.usage.reasoningTokens,
-          totalTokens: fb.usage.totalTokens,
-        }
+        report.usage = fb.usage
         report.extracted = fb.object
       } catch (err2) {
-        report.error = `json-mode: ${(err as Error).message} | fallback: ${(err2 as Error).message}`
+        report.error = `generateObject: ${(err as Error).message} | fallback: ${(err2 as Error).message}`
       }
     }
 
@@ -302,12 +335,16 @@ async function main() {
     '..',
     '..',
     '.docket',
-    `deepseek-spike-report-${THINKING}.json`,
+    `deepseek-spike-report-${ENDPOINT}-${THINKING}.json`,
   )
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
   fs.writeFileSync(
     outPath,
-    JSON.stringify({ model: MODEL_ID, thinking: THINKING, reports }, null, 2),
+    JSON.stringify(
+      { model: MODEL_ID, endpoint: ENDPOINT, thinking: THINKING, reports },
+      null,
+      2,
+    ),
   )
   console.log(
     `\nFull report written to ${path.relative(process.cwd(), outPath)}`,

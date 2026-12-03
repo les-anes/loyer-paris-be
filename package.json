@@ -71,8 +71,8 @@
     "@services": "build/src/services"
   },
   "devDependencies": {
-    "@ai-sdk/deepseek": "^1.0.71",
-    "@ai-sdk/google": "^2.0.42",
+    "@ai-sdk/deepseek": "^3.0.93",
+    "@ai-sdk/google": "^4.0.130",
     "@shelf/jest-mongodb": "^4.1.7",
     "@types/express-serve-static-core": "^4.17.35",
     "@types/inquirer": "^9.0.8",
@@ -82,7 +82,7 @@
     "@typescript-eslint/eslint-plugin": "^8.34.0",
     "@typescript-eslint/parser": "^8.34.0",
     "adm-zip": "^0.5.16",
-    "ai": "^5.0.101",
+    "ai": "^7.0.188",
     "csv-parser": "^3.2.0",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.0.0",
