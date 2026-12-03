@@ -22,6 +22,14 @@ import path from 'path'
 import { z } from 'zod'
 
 const MODEL_ID = process.env.DEEPSEEK_MODEL ?? 'deepseek-flash'
+// deepseek-flash is a V4 model: the provider enables thinking by default.
+// DEEPSEEK_THINKING=disabled maps to providerOptions.deepseek.thinking.type='disabled'.
+const THINKING: 'default' | 'disabled' =
+  process.env.DEEPSEEK_THINKING === 'disabled' ? 'disabled' : 'default'
+const providerOptions =
+  THINKING === 'disabled'
+    ? { deepseek: { thinking: { type: 'disabled' as const } } }
+    : undefined
 
 const adSchema = z.object({
   id: z
@@ -63,10 +71,15 @@ interface FixtureReport {
   site: string
   htmlBytes: number
   reducedChars: number
-  mode: 'native-structured' | 'json-fallback' | 'error'
+  mode: 'json-mode' | 'json-fallback' | 'error'
   error?: string
   latencyMs?: number
-  usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number }
+  usage?: {
+    inputTokens?: number
+    outputTokens?: number
+    reasoningTokens?: number
+    totalTokens?: number
+  }
   extracted?: AdObject
   expected?: Record<string, unknown>
   fieldDiff?: Record<string, { expected: unknown; got: unknown }>
@@ -160,7 +173,13 @@ Rules:
 CONTENU:
 `
 
-async function extractNative(
+// ai v5 generateObject has no tool mode: it always sends
+// responseFormat {type:'json', schema} to the model. The DeepSeek provider
+// hardcodes supportsStructuredOutputs=false, so the wire format is
+// response_format {type:'json_object'} + an injected system prompt carrying
+// the JSON schema, and validation is a client-side zod parse.
+// Mode label 'json-mode' reflects that; it is NOT json_schema structured output.
+async function extractJsonMode(
   deepseek: ReturnType<typeof createDeepSeek>,
   input: string,
 ) {
@@ -169,6 +188,7 @@ async function extractNative(
     model: deepseek(MODEL_ID),
     schema: adSchema,
     prompt: PROMPT + input,
+    providerOptions,
   })
   return {
     object: result.object as AdObject,
@@ -188,6 +208,7 @@ async function extractJsonFallback(
       PROMPT +
       '\nReponds UNIQUEMENT avec un objet JSON valide conforme au schema (cles: id, title, cityLabel, description, price, charges, rooms, surface, dpe, furnished, renter, yearBuilt), sans texte autour.\n\n' +
       input,
+    providerOptions,
   })
   const parsed = adSchema.parse(JSON.parse(result.text))
   return { object: parsed, usage: result.usage, latencyMs: Date.now() - start }
@@ -229,29 +250,31 @@ async function main() {
     }
 
     try {
-      const native = await extractNative(deepseek, reduced)
-      report.mode = 'native-structured'
-      report.latencyMs = native.latencyMs
+      const res = await extractJsonMode(deepseek, reduced)
+      report.mode = 'json-mode'
+      report.latencyMs = res.latencyMs
       report.usage = {
-        inputTokens: native.usage.inputTokens,
-        outputTokens: native.usage.outputTokens,
-        totalTokens: native.usage.totalTokens,
+        inputTokens: res.usage.inputTokens,
+        outputTokens: res.usage.outputTokens,
+        reasoningTokens: res.usage.reasoningTokens,
+        totalTokens: res.usage.totalTokens,
       }
-      report.extracted = native.object
+      report.extracted = res.object
     } catch (err) {
       try {
         const fb = await extractJsonFallback(deepseek, reduced)
         report.mode = 'json-fallback'
-        report.error = `native failed: ${(err as Error).message}; fallback ok`
+        report.error = `json-mode failed: ${(err as Error).message}; fallback ok`
         report.latencyMs = fb.latencyMs
         report.usage = {
           inputTokens: fb.usage.inputTokens,
           outputTokens: fb.usage.outputTokens,
+          reasoningTokens: fb.usage.reasoningTokens,
           totalTokens: fb.usage.totalTokens,
         }
         report.extracted = fb.object
       } catch (err2) {
-        report.error = `native: ${(err as Error).message} | fallback: ${(err2 as Error).message}`
+        report.error = `json-mode: ${(err as Error).message} | fallback: ${(err2 as Error).message}`
       }
     }
 
@@ -279,12 +302,12 @@ async function main() {
     '..',
     '..',
     '.docket',
-    'deepseek-spike-report.json',
+    `deepseek-spike-report-${THINKING}.json`,
   )
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
   fs.writeFileSync(
     outPath,
-    JSON.stringify({ model: MODEL_ID, reports }, null, 2),
+    JSON.stringify({ model: MODEL_ID, thinking: THINKING, reports }, null, 2),
   )
   console.log(
     `\nFull report written to ${path.relative(process.cwd(), outPath)}`,
