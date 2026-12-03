@@ -27,9 +27,10 @@ production, pas seulement par le spike LPB-1.
 
 ## Conséquences
 
-- Un seul contrat d'extraction (schéma zod) au lieu de 16 interfaces
-  `*Mapping` et des sélecteurs CSS/jsdom par site ; la suppression des
-  sélecteurs existants est déléguée à LPB-3.
+- Un seul contrat d'extraction (schéma zod) remplace les 16 interfaces
+  `*Mapping` et les sélecteurs CSS/jsdom par site : `Website.mapping()`
+  appelle `extractAd` pour tous les sites et les sous-classes de sites ne
+  gardent que leur configuration (plateforme, type d'annonceur).
 - Guardrails (prix 100-20000 €, surface 5-500 m2) : rejet avec
   `{ error: ERROR_CODE.Price|Surface, msg }` + notification Slack ; une `Ad`
   invalide n'est jamais retournée ni persistée.

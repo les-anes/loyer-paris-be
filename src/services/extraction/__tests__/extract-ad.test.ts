@@ -14,6 +14,10 @@ jest.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: jest.fn(() => jest.fn()),
 }))
 
+// CI tourne sans .env : la clé n'est jamais utilisée (provider mocké), mais
+// getModel() exige sa présence — on la fixe ici pour un test hermétique.
+process.env.DEEPSEEK_API_KEY = 'test-dummy-key'
+
 const mockGenerateObject = generateObject as jest.Mock
 const mockGenerateText = generateText as jest.Mock
 
@@ -132,6 +136,46 @@ describe('extractAd', () => {
     await expect(
       extractAd(rentalHtml('prix-haut'), 'pap'),
     ).rejects.toMatchObject({ error: ERROR_CODE.Price })
+    expect(sendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a non-positive price before cleanup and notifies Slack', async () => {
+    const sendMessage = jest
+      .spyOn(Slack.prototype, 'sendMessage')
+      .mockResolvedValue(undefined)
+
+    for (const price of [0, -50]) {
+      mockGenerateObject.mockResolvedValue({
+        object: extractedRental(`prix-${price}`, { price }),
+      })
+
+      await expect(
+        extractAd(rentalHtml(`prix-${price}`), 'pap'),
+      ).rejects.toMatchObject({
+        error: ERROR_CODE.Price,
+        msg: expect.stringContaining(String(price)),
+      })
+    }
+    expect(sendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a non-positive surface before cleanup and notifies Slack', async () => {
+    const sendMessage = jest
+      .spyOn(Slack.prototype, 'sendMessage')
+      .mockResolvedValue(undefined)
+
+    for (const surface of [0, -10]) {
+      mockGenerateObject.mockResolvedValue({
+        object: extractedRental(`surface-${surface}`, { surface }),
+      })
+
+      await expect(
+        extractAd(rentalHtml(`surface-${surface}`), 'seloger'),
+      ).rejects.toMatchObject({
+        error: ERROR_CODE.Surface,
+        msg: expect.stringContaining(String(surface)),
+      })
+    }
     expect(sendMessage).toHaveBeenCalledTimes(2)
   })
 

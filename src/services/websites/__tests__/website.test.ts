@@ -8,18 +8,23 @@ import { SaveRentService } from '@services/db/save-rent'
 import { DigService } from '@services/diggers/dig'
 import { CityFilter } from '@services/filters/city-filter'
 import { FilterFactory } from '@services/filters/encadrement-filter/filter-factory'
+import { extractAd } from '@services/extraction/extract-ad'
 import { Website, WebsiteType } from '@services/websites/website'
 import {
   closeDbConnections,
   mockExpressResponse,
 } from '@test-utils/website-test-harness'
 
+jest.mock('@services/extraction/extract-ad')
+
+const mockExtractAd = extractAd as jest.Mock
+
 afterAll(closeDbConnections)
 afterEach(() => jest.restoreAllMocks())
-// `mappingImpl` est un état de module : sans remise à zéro, la panne d'un test
-// fuit dans le suivant.
+// `mockExtractAd` est un état de module : sans remise à zéro, la panne d'un
+// test fuit dans le suivant.
 beforeEach(() => {
-  mappingImpl = async () => fakeAd()
+  mockExtractAd.mockResolvedValue(fakeAd())
 })
 
 const SERIALIZED = { detectedInfo: { isLegal: true } }
@@ -69,15 +74,9 @@ const fakeFilteredResult = (
   ...over,
 })
 
-let mappingImpl: () => Promise<Ad> = async () => fakeAd()
-
-/** Seul sous-type concret nécessaire : `mapping()` n'est qu'un point d'entrée. */
+/** Seul sous-type concret nécessaire : `mapping()` vit dans la classe de base. */
 class WebsiteProbe extends Website {
   website: WebsiteType = 'orpi'
-
-  async mapping(): Promise<Ad> {
-    return mappingImpl()
-  }
 }
 
 type ResponseProbe = { json: jest.Mock; status: jest.Mock }
@@ -90,7 +89,9 @@ const withBody = (body: Partial<Body> = {}) =>
       id: '234523',
       platform: 'chrome',
       url: 'https://www.orpi.com/annonce/123?utm_medium=email#photos',
-      data: '{}',
+      data: JSON.stringify(
+        '<html><body><main>Annonce orpi</main></body></html>',
+      ),
       ...body,
     },
   })
@@ -464,9 +465,10 @@ describe('[constat] Website — la casse de mapping ne laisse pas de trace', () 
   beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}))
 
   it('laisse filer l’erreur de mapping sans contexte', async () => {
-    mappingImpl = async () => {
-      throw { error: ERROR_CODE.Minimal, msg: 'no more id for orpi/chrome' }
-    }
+    mockExtractAd.mockRejectedValue({
+      error: ERROR_CODE.Minimal,
+      msg: 'no more id for orpi/chrome',
+    })
 
     await expect(withBody().digData()).rejects.toMatchObject({
       error: ERROR_CODE.Minimal,
@@ -479,9 +481,10 @@ describe('[constat] Website — la casse de mapping ne laisse pas de trace', () 
 
   it('n’enregistre aucune annonce incomplète', async () => {
     const saveIncomplete = jest.spyOn(IncompleteRent.prototype, 'save')
-    mappingImpl = async () => {
-      throw { error: ERROR_CODE.Minimal, msg: 'no more data' }
-    }
+    mockExtractAd.mockRejectedValue({
+      error: ERROR_CODE.Minimal,
+      msg: 'no more data',
+    })
     const probe = withBody()
     const res = probe.res as unknown as ResponseProbe
 

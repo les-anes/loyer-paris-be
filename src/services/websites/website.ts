@@ -13,6 +13,7 @@ import { CityFilter } from '@services/filters/city-filter'
 import { ApiError } from '@interfaces/shared'
 import { AvailableCities } from '@services/city-config/classic-cities'
 import { AvailableMainCities } from '@services/city-config/main-cities'
+import { extractAd } from '@services/extraction/extract-ad'
 
 export const DPE_LIST = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
 export const PARTICULIER = 'Particulier'
@@ -41,6 +42,10 @@ export type WebsiteType = (typeof WEBSITE_LIST)[number]
 
 export abstract class Website {
   website: WebsiteType = null
+  /** Type d'annonceur forcé pour ce site (prioritaire sur celui extrait). */
+  renter: string = null
+  /** Type d'annonceur de repli quand la page n'en montre aucun. */
+  defaultRenter: string = null
   body: Body = null
   res: Response = null
 
@@ -66,7 +71,39 @@ export abstract class Website {
     }
   }
 
-  abstract mapping(): Promise<Ad>
+  /**
+   * LPB-3 : un seul mapping pour tous les sites. `body.data` reste la chaîne
+   * encodée en JSON telle que POSTée par l'extension (contrat inchangé) ; le
+   * HTML décodé est passé à `extractAd` (LLM). L'id faisant foi vient du body
+   * de la requête, pas de la page.
+   */
+  async mapping(): Promise<Ad> {
+    if (!this.body.id) {
+      throw {
+        error: ERROR_CODE.Minimal,
+        msg: `no more id for ${this.website}/${this.body.platform}`,
+      }
+    }
+
+    if (this.body.noMoreData) {
+      throw {
+        error: ERROR_CODE.Minimal,
+        msg: `no more data for ${this.website}/${this.body.platform}`,
+      }
+    }
+
+    const ad = await extractAd(JSON.parse(this.body.data), this.website)
+
+    if (!ad) {
+      throw { error: ERROR_CODE.Other, msg: 'not a rent' }
+    }
+
+    return {
+      ...ad,
+      id: this.body.id,
+      renter: this.renter ?? ad.renter ?? this.defaultRenter ?? undefined,
+    }
+  }
 
   async digData() {
     const ad: Ad = await this.mapping()

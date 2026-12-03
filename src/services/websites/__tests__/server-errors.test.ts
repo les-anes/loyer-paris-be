@@ -4,10 +4,14 @@ import { Response } from 'express'
 import { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
 import { DigService } from '@services/diggers/dig'
+import { extractAd } from '@services/extraction/extract-ad'
 import { Website, WebsiteType } from '@services/websites/website'
 
 jest.mock('axios')
 jest.mock('@db/db', () => ({}))
+jest.mock('@services/extraction/extract-ad')
+
+const mockExtractAd = extractAd as jest.Mock
 
 const AD: Ad = {
   id: '42',
@@ -20,10 +24,6 @@ const AD: Ad = {
 
 class WebsiteProbe extends Website {
   website: WebsiteType = 'orpi'
-
-  async mapping(): Promise<Ad> {
-    return AD
-  }
 }
 
 function createWebsite() {
@@ -33,7 +33,9 @@ function createWebsite() {
       id: AD.id,
       platform: 'chrome',
       url: 'https://www.orpi.com/annonce/42?tracking=1',
-      data: '{}',
+      data: JSON.stringify(
+        '<html><body><main>Annonce orpi</main></body></html>',
+      ),
     },
   })
   return { website, res }
@@ -42,6 +44,7 @@ function createWebsite() {
 describe('Website — server error reporting', () => {
   beforeEach(() => {
     jest.mocked(axios).mockReset()
+    mockExtractAd.mockResolvedValue(AD)
     jest.spyOn(console, 'error').mockImplementation(() => {})
   })
   afterEach(() => jest.restoreAllMocks())
