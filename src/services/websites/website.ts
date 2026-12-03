@@ -70,9 +70,10 @@ export abstract class Website {
   }
 
   /**
-   * LPB-3 : un seul mapping pour tous les sites. `body.data` est le HTML rendu
-   * de la page ; l'extraction est déléguée à `extractAd` (LLM). L'id faisant
-   * foi vient du body de la requête, pas de la page.
+   * LPB-3 : un seul mapping pour tous les sites. `body.data` reste la chaîne
+   * encodée en JSON telle que POSTée par l'extension (contrat inchangé) ; le
+   * HTML décodé est passé à `extractAd` (LLM). L'id faisant foi vient du body
+   * de la requête, pas de la page.
    */
   async mapping(): Promise<Ad> {
     if (!this.body.id) {
@@ -89,19 +90,16 @@ export abstract class Website {
       }
     }
 
-    const ad = await extractAd(this.body.data, this.website)
+    const ad = await extractAd(JSON.parse(this.body.data), this.website)
 
     if (!ad) {
-      throw {
-        error: ERROR_CODE.Minimal,
-        msg: `no more data for ${this.website}/${this.body.platform}`,
-      }
+      throw { error: ERROR_CODE.Other, msg: 'not a rent' }
     }
 
     return {
       ...ad,
       id: this.body.id,
-      renter: ad.renter ?? this.renter ?? undefined,
+      renter: this.renter ?? ad.renter ?? undefined,
     }
   }
 

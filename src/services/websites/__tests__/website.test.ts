@@ -89,7 +89,9 @@ const withBody = (body: Partial<Body> = {}) =>
       id: '234523',
       platform: 'chrome',
       url: 'https://www.orpi.com/annonce/123?utm_medium=email#photos',
-      data: '<html><body><main>Annonce orpi</main></body></html>',
+      data: JSON.stringify(
+        '<html><body><main>Annonce orpi</main></body></html>',
+      ),
       ...body,
     },
   })

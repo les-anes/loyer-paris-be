@@ -5,21 +5,22 @@ import * as fs from 'fs'
 import path from 'path'
 
 /**
- * Capture une fixture d'extraction depuis une annonce réelle, dans un vrai
+ * Capture une fixture de scraper depuis une annonce réelle, dans un vrai
  * navigateur.
  *
- * Le serveur ne récupère jamais les pages lui-même : c'est l'extension du
- * navigateur qui POSTe le `<body>` déjà rendu, que `extractAd` se contente
- * d'extraire. Il n'existe donc aucun moyen d'alimenter les tests de
- * l'extérieur — `curl` se fait refuser (403 ou Cloudflare) sur la majorité
- * des sites, et quand il passe il renvoie le HTML d'avant rendu, donc un
- * payload qui ne ressemble pas à celui de la production.
+ * Les scrapers ne récupèrent jamais leurs pages eux-mêmes : c'est l'extension
+ * du navigateur qui POSTe le `<body>` déjà rendu, que le serveur se contente
+ * de parser. Il n'existe donc aucun moyen de les alimenter de l'extérieur —
+ * `curl` se fait refuser (403 ou Cloudflare) sur la majorité des sites, et
+ * quand il passe il renvoie le HTML d'avant rendu, donc un payload qui ne
+ * ressemble pas à celui de la production.
  *
  * Ce script pilote `agent-browser` — Chrome réel, en fenêtre visible — et
- * écrit le payload dans le format exact qu'attend `Website.mapping()` : le
- * HTML brut du `<body>` tel qu'il arrive dans `body.data` (passé tel quel à
- * `extractAd`). Ce n'est pas un détail : un fichier contenant le HTML
- * encodé en JSON ferait échouer l'extraction avant même le premier test.
+ * écrit le payload dans le format exact qu'attend `readPayload()` : la chaîne
+ * encodée en JSON telle qu'elle arrive dans `body.data`. Ce n'est pas un
+ * détail : `readPayload()` lit le fichier brut et le scraper fait
+ * `JSON.parse(body.data)`, donc un fichier contenant le HTML nu fait échouer
+ * la suite avant même le premier test.
  *
  * Usage :
  *   npm run fixtures:record -- --url <url-annonce> --out <payload.json>
@@ -262,8 +263,6 @@ async function main(options: Options): Promise<void> {
     assertBodyIsAnAd(session, bodyLength)
 
     const title = String(evaluate(session, 'document.title') ?? '')
-    // L'aller-retour JSON ne sert qu'à valider la fidélité du transport : le
-    // fichier écrit est le HTML brut, qui est ce que reçoit `body.data`.
     const encoded = String(
       evaluate(session, 'JSON.stringify(document.body.outerHTML)'),
     )
@@ -272,13 +271,13 @@ async function main(options: Options): Promise<void> {
 
     const outputPath = path.resolve(process.cwd(), out)
     fs.mkdirSync(path.dirname(outputPath), { recursive: true })
-    fs.writeFileSync(outputPath, html)
+    fs.writeFileSync(outputPath, encoded)
 
     log()
     log(`✔ écrit : ${path.relative(process.cwd(), outputPath)}`)
     log(`  titre    : ${title}`)
     log(`  <body>   : ${bodyLength} caractères, aller-retour fidèle`)
-    log(`  encodage : ${payloadSize(html)}`)
+    log(`  encodage : ${payloadSize(encoded)}`)
 
     const notes = reviewEncoding(html)
     if (notes.length === 0) {

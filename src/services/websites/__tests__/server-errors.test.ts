@@ -33,7 +33,9 @@ function createWebsite() {
       id: AD.id,
       platform: 'chrome',
       url: 'https://www.orpi.com/annonce/42?tracking=1',
-      data: '<html><body><main>Annonce orpi</main></body></html>',
+      data: JSON.stringify(
+        '<html><body><main>Annonce orpi</main></body></html>',
+      ),
     },
   })
   return { website, res }

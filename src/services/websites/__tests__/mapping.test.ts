@@ -38,6 +38,9 @@ beforeEach(() => {
 const HTML =
   '<html><body><main>Appartement 2 pièces, 1 200 €, 45 m², Paris 11e</main></body></html>'
 
+/** Contrat réseau inchangé : l'extension POSTe le HTML encodé en JSON. */
+const DATA = JSON.stringify(HTML)
+
 /** extractAd ne fournit pas d'id fiable : l'appelant pose celui du body. */
 const fakeAd = (over: Partial<Ad> = {}): Ad => ({
   id: '',
@@ -82,14 +85,14 @@ const withBody = (
       id: '234523',
       platform: 'chrome',
       url: 'https://exemple.com/annonce/234523',
-      data: HTML,
+      data: DATA,
       ...body,
     },
   })
 
 describe('Website.mapping — couture extractAd, tous sites', () => {
   describe.each(SITES)('%s', (WebsiteClass, website, renterFallback) => {
-    it('passe le HTML du body et la plateforme à extractAd', async () => {
+    it('décode le body et passe le HTML à extractAd avec la plateforme', async () => {
       mockExtractAd.mockResolvedValue(fakeAd())
 
       await withBody(WebsiteClass).mapping()
@@ -113,10 +116,10 @@ describe('Website.mapping — couture extractAd, tous sites', () => {
       })
     })
 
-    it('prend le renter extrait, sinon celui du site', async () => {
+    it('prend le renter du site quand il est configuré, sinon celui extrait', async () => {
       mockExtractAd.mockResolvedValue(fakeAd({ renter: 'Agence' }))
       await expect(withBody(WebsiteClass).mapping()).resolves.toMatchObject({
-        renter: 'Agence',
+        renter: renterFallback ?? 'Agence',
       })
 
       mockExtractAd.mockResolvedValue(fakeAd({ renter: undefined }))
@@ -150,8 +153,8 @@ describe('Website.mapping — couture extractAd, tous sites', () => {
       mockExtractAd.mockResolvedValue(null)
 
       await expect(withBody(WebsiteClass).mapping()).rejects.toEqual({
-        error: ERROR_CODE.Minimal,
-        msg: `no more data for ${website}/chrome`,
+        error: ERROR_CODE.Other,
+        msg: 'not a rent',
       })
     })
 
