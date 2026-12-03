@@ -135,6 +135,46 @@ describe('extractAd', () => {
     expect(sendMessage).toHaveBeenCalledTimes(2)
   })
 
+  it('rejects a non-positive price before cleanup and notifies Slack', async () => {
+    const sendMessage = jest
+      .spyOn(Slack.prototype, 'sendMessage')
+      .mockResolvedValue(undefined)
+
+    for (const price of [0, -50]) {
+      mockGenerateObject.mockResolvedValue({
+        object: extractedRental(`prix-${price}`, { price }),
+      })
+
+      await expect(
+        extractAd(rentalHtml(`prix-${price}`), 'pap'),
+      ).rejects.toMatchObject({
+        error: ERROR_CODE.Price,
+        msg: expect.stringContaining(String(price)),
+      })
+    }
+    expect(sendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a non-positive surface before cleanup and notifies Slack', async () => {
+    const sendMessage = jest
+      .spyOn(Slack.prototype, 'sendMessage')
+      .mockResolvedValue(undefined)
+
+    for (const surface of [0, -10]) {
+      mockGenerateObject.mockResolvedValue({
+        object: extractedRental(`surface-${surface}`, { surface }),
+      })
+
+      await expect(
+        extractAd(rentalHtml(`surface-${surface}`), 'seloger'),
+      ).rejects.toMatchObject({
+        error: ERROR_CODE.Surface,
+        msg: expect.stringContaining(String(surface)),
+      })
+    }
+    expect(sendMessage).toHaveBeenCalledTimes(2)
+  })
+
   it('rejects a surface outside 5-500 m2 and notifies Slack', async () => {
     const sendMessage = jest
       .spyOn(Slack.prototype, 'sendMessage')

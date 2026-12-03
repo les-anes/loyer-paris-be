@@ -263,6 +263,19 @@ async function toAd(
     }
   }
 
+  // LPB-2 F6 : prix/surface non positifs rejetés AVANT cleanup (un 0 ou un
+  // négatif n'est jamais un prix/surface valide, quel que soit le parsing).
+  if (extracted.price <= 0) {
+    const msg = `prix non positif: ${extracted.price}`
+    await notifyGuardrail(platform, msg)
+    throw { error: ERROR_CODE.Price, msg: `extractAd: ${msg}` }
+  }
+  if (extracted.surface <= 0) {
+    const msg = `surface non positive: ${extracted.surface}`
+    await notifyGuardrail(platform, msg)
+    throw { error: ERROR_CODE.Surface, msg: `extractAd: ${msg}` }
+  }
+
   const price = cleanup.price(String(extracted.price))
   const surface = cleanup.number(String(extracted.surface))
 
