@@ -241,8 +241,10 @@ function extractJsonObject(text: string): string {
 
 /**
  * LPB-1 : generateObject sur le endpoint chat répond en JSON mode (schéma dans
- * le system prompt + parse zod côté client). Si l appel échoue, un unique
- * retry en JSON mode texte (generateText + extraction JSON + validation zod).
+ * le system prompt + parse zod côté client). Si l appel échoue, on retente
+ * d abord sur le texte brut de l erreur (NoObjectGeneratedError.text) via
+ * extractJsonObject, puis un unique retry en JSON mode texte (generateText +
+ * extraction JSON + validation zod).
  */
 async function callModel(
   reduced: string,
@@ -263,13 +265,28 @@ async function callModel(
     return ExtractedAd.parse(result.object)
   } catch (err) {
     // LPB-4 : l'échec de generateObject n'est pas masqué — il est logué avec
-    // sa cause avant le fallback (le spike LPB-1 voyait déjà ce pattern).
+    // sa cause et le texte brut du modèle (NoObjectGeneratedError.text en
+    // ai v7) avant toute tentative de repli.
     const cause = (err as { cause?: unknown })?.cause
+    const rawText = (err as { text?: unknown })?.text
     PrettyLog.call(
-      `extractAd: generateObject a échoué pour ${platform}, fallback generateText: ${(err as Error)?.message ?? err}` +
-        (cause ? ` (cause: ${String(cause)})` : ''),
+      `extractAd: generateObject a échoué pour ${platform}: ${(err as Error)?.message ?? err}` +
+        (cause ? ` (cause: ${String(cause)})` : '') +
+        (typeof rawText === 'string'
+          ? ` (texte brut: ${rawText.slice(0, 500)})`
+          : ''),
       'yellow',
     )
+    // LPB-4 : si le modèle a répondu mais generateObject n'a pas pu parser le
+    // texte (safeParseJSON ne strip pas les fences markdown), on retente via
+    // le même point unique extractJsonObject — sans second appel au modèle.
+    if (typeof rawText === 'string' && rawText.includes('{')) {
+      try {
+        return ExtractedAd.parse(JSON.parse(extractJsonObject(rawText)))
+      } catch {
+        // texte brut inutilisable : on passe au fallback generateText
+      }
+    }
     const result = await generateText({
       model,
       prompt:
