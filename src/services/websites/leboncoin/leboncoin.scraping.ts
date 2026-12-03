@@ -54,18 +54,18 @@ export class LeboncoinScraping {
       })
       .join(' ')
 
-    const surface = document.querySelector(
-      '#grid > article div div[data-qa-id=criteria_item_square] > div > div div p',
-    )
-    const rooms = document.querySelector(
-      '#grid > article div div[data-qa-id=criteria_item_rooms] > div > div div p',
-    )
-    const furnished = document.querySelector(
-      '#grid > article div div[data-qa-id=criteria_item_furnished] > div > div div p',
-    )
-    const isHouse = document.querySelector(
-      '#grid > article div div[data-qa-id=criteria_item_real_estate_type] > div > div div p',
-    )
+    // Current criterion values have a title attribute, unlike their labels.
+    // Older payloads use the nested value container instead.
+    const criterionValue = (name: string): Element | null =>
+      document.querySelector(`[data-qa-id="criteria_item_${name}"] p[title]`) ??
+      document.querySelector(
+        `#grid > article div div[data-qa-id="criteria_item_${name}"] > div > div div p`,
+      )
+
+    const surface = criterionValue('square')
+    const rooms = criterionValue('rooms')
+    const furnished = criterionValue('furnished')
+    const isHouse = criterionValue('real_estate_type')
 
     const dpe = document.querySelector(
       '#grid > article div div[data-qa-id=criteria_item_energy_rate] .styles_active__2SvNh',
