@@ -19,7 +19,6 @@ export async function getAdsWithCoordinates(
     latitude: { $exists: true },
     longitude: { $exists: true },
   }
-
   return (await Rent.find(filter, {
     isLegal: 1,
     latitude: 1,
