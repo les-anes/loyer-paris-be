@@ -13,4 +13,4 @@ COPY . .
 
 RUN npm run build:prod
 
-CMD ["node", "./build/src/index.js"]
+CMD ["npm", "run", "start"]

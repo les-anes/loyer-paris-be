@@ -3,7 +3,6 @@ import 'module-alias/register'
 dotenv.config()
 
 import { CronJobsService } from '@cronjobs/cronjobs'
-import { registerManualStoryTrigger } from '@cronjobs/instagram/manual-story-trigger'
 import * as Sentry from '@sentry/node'
 import cors from 'cors'
 import express, { NextFunction, Request, Response } from 'express'
@@ -131,7 +130,6 @@ app.use(function onError(
 })
 
 const port = process.env.PORT || 3000
-registerManualStoryTrigger()
 app.listen(port, () =>
   PrettyLog.call(`Encadrement app listening on port ${port}!`, 'yellow'),
 )
