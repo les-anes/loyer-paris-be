@@ -14,6 +14,10 @@ jest.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: jest.fn(() => jest.fn()),
 }))
 
+// CI tourne sans .env : la clé n'est jamais utilisée (provider mocké), mais
+// getModel() exige sa présence — on la fixe ici pour un test hermétique.
+process.env.DEEPSEEK_API_KEY = 'test-dummy-key'
+
 const mockGenerateObject = generateObject as jest.Mock
 const mockGenerateText = generateText as jest.Mock
 
