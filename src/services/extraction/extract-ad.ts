@@ -1,6 +1,4 @@
 import { createHash } from 'crypto'
-import { createDeepSeek } from '@ai-sdk/deepseek'
-import { generateObject, generateText } from 'ai'
 import { JSDOM } from 'jsdom'
 import { z } from 'zod'
 import type { Ad } from '@interfaces/ad'
@@ -188,7 +186,10 @@ const providerOptions = {
   deepseek: { thinking: { type: 'disabled' as const } },
 }
 
-function getModel() {
+// `ai` et `@ai-sdk/deepseek` sont des paquets ESM-only : importés
+// dynamiquement, leur chargement ne casse pas les suites de tests qui
+// importent ce module transitivement (via Website) sans l'appeler.
+async function getModel() {
   const apiKey = process.env.DEEPSEEK_API_KEY
   if (!apiKey) {
     throw {
@@ -196,6 +197,7 @@ function getModel() {
       msg: 'extractAd: DEEPSEEK_API_KEY manquante',
     }
   }
+  const { createDeepSeek } = await import('@ai-sdk/deepseek')
   return createDeepSeek({ apiKey })(MODEL_ID)
 }
 
@@ -208,7 +210,8 @@ async function callModel(
   reduced: string,
   platform: WebsiteType,
 ): Promise<ExtractedAd> {
-  const model = getModel()
+  const { generateObject, generateText } = await import('ai')
+  const model = await getModel()
   try {
     const result = await generateObject({
       model,
