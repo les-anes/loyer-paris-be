@@ -31,7 +31,6 @@ function basicFilter(
     ...getRoomFilter(roomRange),
     ...getIsParticulierFilter(isParticulier),
   }
-
   return filter
 }
 
