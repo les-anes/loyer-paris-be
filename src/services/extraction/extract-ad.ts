@@ -136,32 +136,27 @@ function reduceHtml(html: string): string {
   const nextData =
     document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? ''
 
+  // On capture d'abord les données structurées, puis on retire TOUS les
+  // scripts du DOM : body.textContent réinclurait sinon leur contenu une
+  // seconde fois sous TEXT.
   document
     .querySelectorAll('script, style, nav, footer, header, noscript, iframe')
-    .forEach((el) => {
-      const isScript = el.tagName === 'SCRIPT'
-      if (
-        isScript &&
-        (el.getAttribute('type') === 'application/ld+json' ||
-          el.id === '__NEXT_DATA__')
-      ) {
-        return // keep structured data
-      }
-      el.remove()
-    })
+    .forEach((el) => el.remove())
 
   const main = document.querySelector('main') ?? document.body
   const text = (main?.textContent ?? '').replace(/\s+/g, ' ').trim()
 
-  const reduced = [
+  return [
     jsonLd ? `JSON-LD:\n${jsonLd}` : '',
     nextData ? `__NEXT_DATA__:\n${nextData}` : '',
     text ? `TEXT:\n${text}` : '',
   ]
     .filter(Boolean)
     .join('\n\n')
+}
 
-  // Cap ~8k tokens (le spike LPB-1 a vu un cas à 20k) : 1 token ~ 4 caracteres.
+/** Cap ~8k tokens (le spike LPB-1 a vu un cas à 20k) : 1 token ~ 4 caracteres. */
+function capReduced(reduced: string): string {
   return reduced.slice(0, MAX_REDUCED_CHARS)
 }
 
@@ -218,8 +213,10 @@ async function callModel(
     const result = await generateObject({
       model,
       schema: ExtractedAd,
-      prompt: promptFor(platform) + reduced,
+      prompt: promptFor(platform) + capReduced(reduced),
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      // 1 seul retry géré ici (le fallback generateText) : pas de retry SDK.
+      maxRetries: 0,
       providerOptions,
     })
     return ExtractedAd.parse(result.object)
@@ -229,8 +226,9 @@ async function callModel(
       prompt:
         promptFor(platform) +
         '\nReponds UNIQUEMENT avec un objet JSON valide conforme au schema, sans texte autour.\n\n' +
-        reduced,
+        capReduced(reduced),
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      maxRetries: 0,
       providerOptions,
     })
     return ExtractedAd.parse(JSON.parse(result.text))
@@ -248,8 +246,10 @@ async function toAd(
 ): Promise<Ad | null> {
   if (!extracted.isRental) return null
 
+  // L'id n'est pas exigé ici : il n'est fiable que s'il est visible dans la
+  // page, et l'id faisant foi est posé par l'appelant depuis le body de la
+  // requête (LPB-3, comme le faisait déjà this.body.id dans les sites).
   if (
-    !extracted.id ||
     !extracted.description ||
     extracted.price == null ||
     extracted.surface == null
@@ -275,7 +275,8 @@ async function toAd(
   }
 
   return {
-    id: String(extracted.id),
+    // vide si absent de la page : l'appelant écrase avec body.id.
+    id: String(extracted.id ?? ''),
     title: extracted.title ? cleanup.string(extracted.title) : undefined,
     cityLabel: extracted.cityLabel
       ? cleanup.string(extracted.cityLabel)
@@ -310,10 +311,12 @@ export async function extractAd(
   platform: WebsiteType,
 ): Promise<Ad | null> {
   const reduced = reduceHtml(html)
+  // Clé de cache sur le réduit NON tronqué : deux pages partageant leurs
+  // 32k premiers caractères ne doivent pas partager une entrée de cache.
   const key = createHash('sha256').update(reduced).digest('hex')
 
   // get() renvoie undefined seulement si la clé est absente : un null en
-  // cache (page non locative) est bien返é tel quel.
+  // cache (page non locative) est bien renvoyé tel quel.
   const cached = extractCache.get(key)
   if (cached !== undefined) return cached
 
@@ -321,6 +324,9 @@ export async function extractAd(
   try {
     extracted = await callModel(reduced, platform)
   } catch (err) {
+    // Une erreur déjà au format { error, msg } (ex: DEEPSEEK_API_KEY
+    // manquante) est relancée telle quelle.
+    if (err && typeof err === 'object' && 'error' in err) throw err
     throw {
       error: ERROR_CODE.Other,
       msg: `extractAd: échec du modèle pour ${platform}: ${(err as Error)?.message ?? err}`,

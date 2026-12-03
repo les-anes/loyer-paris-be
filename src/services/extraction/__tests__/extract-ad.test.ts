@@ -68,6 +68,10 @@ describe('extractAd', () => {
     const ad = await extractAd(rentalHtml('valid'), 'leboncoin')
 
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
+    // pas de retry interne du SDK : le seul retry est notre fallback
+    expect(mockGenerateObject).toHaveBeenCalledWith(
+      expect.objectContaining({ maxRetries: 0 }),
+    )
     expect(ad).toMatchObject({
       id: 'id-valid',
       price: 1200,
@@ -79,6 +83,20 @@ describe('extractAd', () => {
     })
     expect((ad as Ad).description).toContain('bel appartement lumineux')
     expect(ad?.stations).toEqual(['voltaire'])
+    // le JSON-LD n'apparaît qu'une fois dans le prompt (pas de doublon TEXT)
+    const prompt = mockGenerateObject.mock.calls[0][0].prompt as string
+    expect(prompt.match(/JSON-LD:/g)).toHaveLength(1)
+    expect(prompt).toContain('"@type":"Offer"')
+  })
+
+  it('accepts a rental page with no visible id (the caller sets body.id)', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('sans-id', { id: null }),
+    })
+
+    const ad = await extractAd(rentalHtml('sans-id'), 'bienici')
+
+    expect(ad).toMatchObject({ id: '', price: 1200, surface: 45 })
   })
 
   it('returns null for a non-rental page', async () => {
