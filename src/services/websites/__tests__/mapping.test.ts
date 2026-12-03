@@ -174,3 +174,16 @@ describe('Website.mapping — couture extractAd, tous sites', () => {
     },
   )
 })
+
+describe('Orpi — garde /photos/ de master', () => {
+  it('refuse une page de photos avant d’appeler extractAd', async () => {
+    await expect(withBody(Orpi, { id: 'photos-42' }).mapping()).rejects.toEqual(
+      {
+        error: ERROR_CODE.Other,
+        msg: 'not a rent',
+      },
+    )
+
+    expect(mockExtractAd).not.toHaveBeenCalled()
+  })
+})
