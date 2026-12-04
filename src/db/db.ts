@@ -26,18 +26,23 @@ import { ZoneRow, zoneIndexes, type ZoneDocument } from './zone.model'
  * - zones (collections geojson des main-cities)
  * - emprise batie
  */
-function makeConnection(uri: string, name: string, defaultDbName: string) {
-  const client = new MongoClient(uri)
+export function makeConnection(uri: string, name: string, defaultDbName: string) {
+  const isDev = process.env.CURRENT_ENV === 'dev'
+  // `monitorCommands` n'existe que pour le log dev : sans l'option, le
+  // listener `commandStarted` ci-dessous ne serait jamais appelé.
+  const client = new MongoClient(uri, { monitorCommands: isDev })
 
   // Debug des requêtes en dev (ex-mongoose.set('debug') en CURRENT_ENV=dev).
-  if (process.env.CURRENT_ENV === 'dev') {
+  if (isDev) {
     client.on('commandStarted', (event) => {
       PrettyLog.call(
         `MongoDB :: ${name} ${event.commandName}(${JSON.stringify(event.command)})`,
       )
     })
   }
-  client.on('close', () => {
+  // 'close' n'est jamais émis par client.close() : c'est 'topologyClosed'
+  // qui signale la fermeture réelle de la topologie.
+  client.on('topologyClosed', () => {
     PrettyLog.call(`MongoDB :: disconnected ${name}`, 'green')
   })
 

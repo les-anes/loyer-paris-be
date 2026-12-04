@@ -1,6 +1,8 @@
 import { Schema } from 'effect'
 import type { Collection, Document, Filter, Sort } from 'mongodb'
 
+import { PrettyLog } from '@services/helpers/pretty-log'
+
 /**
  * Collection adossée au driver natif MongoDB, documents décodés via
  * Effect Schema. Remplace un modèle mongoose : `find` renvoie des objets
@@ -8,7 +10,7 @@ import type { Collection, Document, Filter, Sort } from 'mongodb'
  */
 export class MongoCollection<T> {
   private readonly decodeOne: (u: unknown) => T
-  private readonly decodeLenientArray: (u: unknown) => T[]
+  private readonly decodeLenientOne: (u: unknown) => T
   private readonly encodeForWrite: (u: unknown) => Record<string, unknown>
 
   constructor(
@@ -31,7 +33,7 @@ export class MongoCollection<T> {
         ]),
       ),
     )
-    this.decodeLenientArray = (u) => decode(Schema.Array(lenient))(u) as T[]
+    this.decodeLenientOne = (u) => decode(lenient)(u) as T
     // Écriture : on encode via le schéma (champs requis validés, casts
     // appliqués, `undefined` lâchés) — seul `_id` devient optionnel.
     const writable = Schema.Struct(
@@ -54,6 +56,23 @@ export class MongoCollection<T> {
     }
   }
 
+  /**
+   * Les lectures ne fail pas closed : un document legacy invalide (ex :
+   * `{renter: null}`, `yearBuilt` scalaire) est ignoré et loggé avec son
+   * `_id` et le champ en cause, les documents valides sont retournés.
+   */
+  private logSkippedDocument(doc: unknown, error: unknown): void {
+    const id = (doc as { _id?: unknown } | null)?._id
+    const message = String((error as Error)?.message ?? error)
+    const fields = [
+      ...message.matchAll(/at \["([^"]+)"\]/g),
+    ].map((m) => m[1])
+    PrettyLog.call(
+      `MongoDB :: document ignoré (schéma invalide) _id=${String(id)} champ(s)=${fields.length ? fields.join(', ') : 'inconnu'} :: ${message.split('\n')[0]}`,
+      'red',
+    )
+  }
+
   async find(
     filter: Filter<Document> = {},
     projection?: object,
@@ -64,13 +83,28 @@ export class MongoCollection<T> {
       projection: projection as Record<string, 0 | 1>,
       ...options,
     })
-    return this.decodeLenientArray(await cursor.toArray())
+    const docs = await cursor.toArray()
+    const out: T[] = []
+    for (const doc of docs) {
+      try {
+        out.push(this.decodeLenientOne(doc))
+      } catch (error) {
+        this.logSkippedDocument(doc, error)
+      }
+    }
+    return out
   }
 
   async findOne(filter: Filter<Document>): Promise<T | null> {
     const col = await this.collection()
     const doc = await col.findOne(filter)
-    return doc ? this.decodeOne(doc) : null
+    if (!doc) return null
+    try {
+      return this.decodeOne(doc)
+    } catch (error) {
+      this.logSkippedDocument(doc, error)
+      return null
+    }
   }
 
   async aggregate<R extends object = Document>(
