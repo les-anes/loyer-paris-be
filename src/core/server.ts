@@ -1,16 +1,15 @@
-import 'module-alias/register'
 import { createServer } from 'node:http'
 import { Config, Effect, Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { NodeHttpServer, NodeRuntime } from '@effect/platform-node'
 import { AppConfig, ConfigLive } from './config'
 import { CronLive } from './cron'
-import { PapRoute } from './pap'
+import { SitesRoute } from './routes'
 import { GeocoderLayer } from './runtime'
 import { Notifier, Rents } from './services'
 
 const Routes = Layer.mergeAll(
-  PapRoute,
+  SitesRoute,
   HttpRouter.cors({ allowedHeaders: ['content-type'] }),
 )
 

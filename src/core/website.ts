@@ -31,10 +31,17 @@ export const analyse = Effect.fn('Website.analyse')(function* (
   mapping: () => Promise<Ad>,
 ) {
   const ad = yield* attempt('mapping', mapping)
-  const url = body.url && new URL(body.url)
+  const url = yield* attempt('url', () => body.url && new URL(body.url))
   const cleanUrl = url && `${url.origin}${url.pathname}`
   const rents = yield* Rents
   const notifier = yield* Notifier
+
+  /** digData joignait l'annonce incomplète à toute erreur du pipeline. */
+  const withIncompleteAd = (e: AdRejected): AdRejected =>
+    new AdRejected({
+      ...e,
+      incompleteAd: { id: ad.id, website, url: cleanUrl, city },
+    })
 
   let city: AvailableCities | null = null
   const pipeline = Effect.gen(function* () {
@@ -102,6 +109,7 @@ export const analyse = Effect.fn('Website.analyse')(function* (
   })
 
   return yield* pipeline.pipe(
+    Effect.mapError((e) => (e._tag === 'AdRejected' ? withIncompleteAd(e) : e)),
     Effect.tapError((e) =>
       e._tag !== 'AdRejected'
         ? Effect.void
