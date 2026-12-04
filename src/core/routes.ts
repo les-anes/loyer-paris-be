@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node'
 import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 import { Body } from '@interfaces/scrap-mapping'
+import { getLatestInstagramStoryImage } from '@services/instagram-story-image'
 import { Analyse } from './analyse'
 import { AdRejected } from './errors'
 import { siteFromSlug } from './registry'
@@ -97,4 +98,23 @@ export const SitesRoute = Layer.mergeAll(
       return yield* dataDeprecated(site)
     }),
   ),
+)
+
+/**
+ * GET /instagram-story/latest.jpg — servait l'image de la Story du jour,
+ * consommée par Meta via INSTAGRAM_STORY_IMAGE_URL (cron NameAndShameStory).
+ * 404 tant qu'aucune image n'a été produite, image/jpeg + no-store sinon.
+ */
+export const InstagramStoryRoute = HttpRouter.add(
+  'GET',
+  '/instagram-story/latest.jpg',
+  Effect.sync(() => {
+    const image = getLatestInstagramStoryImage()
+    return image
+      ? HttpServerResponse.uint8Array(new Uint8Array(image), {
+          contentType: 'image/jpeg',
+          headers: { 'Cache-Control': 'no-store' },
+        })
+      : HttpServerResponse.text('Not Found', { status: 404 })
+  }),
 )

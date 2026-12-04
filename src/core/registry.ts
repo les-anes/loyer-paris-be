@@ -71,7 +71,7 @@ export const isSite = (site: string): site is WebsiteType =>
   site in SiteRegistry
 
 /**
- * Slugs d'URL historiques (montages Express de src/index.ts) : seuls
+ * Slugs d'URL historiques (montages d'URL d'avant la bascule) : seuls
  * /logic-immo et /lux-residence diffèrent du WebsiteType.
  */
 export const siteSlug = (website: WebsiteType): string =>

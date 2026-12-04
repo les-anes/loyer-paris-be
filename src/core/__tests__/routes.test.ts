@@ -5,9 +5,15 @@ import { Ad, CleanAd, FilteredResult } from '@interfaces/ad'
 import { DigService } from '@services/diggers/dig'
 import { extractAd } from '@services/extraction/extract-ad'
 import { FilterFactory } from '@services/filters/encadrement-filter/filter-factory'
+import { setLatestInstagramStoryImage } from '@services/instagram-story-image'
 import { closeDbConnections } from '@test-utils/website-test-harness'
 import { Notifier, Rents } from '../services'
-import { dataDeprecated, dataV2, SitesRoute } from '../routes'
+import {
+  dataDeprecated,
+  dataV2,
+  InstagramStoryRoute,
+  SitesRoute,
+} from '../routes'
 
 vi.mock('@services/extraction/extract-ad')
 
@@ -319,5 +325,43 @@ describe('POST /:site/... au travers du HttpRouter', () => {
     const t = fakes()
     const res = await post(t, '/inconnu/data/v2', { id: '1' })
     expect(res.status).toBe(404)
+  })
+})
+
+describe('GET /instagram-story/latest.jpg', () => {
+  const get = async () => {
+    const app = HttpRouter.toWebHandler(
+      Layer.mergeAll(
+        InstagramStoryRoute,
+        HttpRouter.cors({ allowedHeaders: ['content-type'] }),
+      ),
+    )
+    await app.ready()
+    const res = await app.handler(
+      new Request('http://x/instagram-story/latest.jpg', { method: 'GET' }),
+    )
+    const out = {
+      status: res.status,
+      contentType: res.headers.get('content-type'),
+      cacheControl: res.headers.get('cache-control'),
+      bytes: (await res.arrayBuffer()).byteLength,
+    }
+    await app.dispose()
+    return out
+  }
+
+  it('404 tant qu’aucune image n’a été produite', async () => {
+    setLatestInstagramStoryImage(undefined as never)
+    const res = await get()
+    expect(res.status).toBe(404)
+  })
+
+  it('200 image/jpeg + no-store une fois l’image produite (cron NameAndShameStory)', async () => {
+    setLatestInstagramStoryImage(Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    const res = await get()
+    expect(res.status).toBe(200)
+    expect(res.contentType).toBe('image/jpeg')
+    expect(res.cacheControl).toBe('no-store')
+    expect(res.bytes).toBe(4)
   })
 })

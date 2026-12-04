@@ -15,15 +15,24 @@ Effect servie par `@effect/platform-node` (`NodeHttpServer.layer` sur
 seams `Rents` / `Notifier` (`src/core/services.ts`), les erreurs sont
 typées (`AdRejected` 4xx, `Unexpected` 5xx, `src/core/errors.ts`).
 
-L'ancien serveur Express est supprimé : `src/index.ts`, `src/api/**` (les
+L'ancien serveur Express est supprimé : `src/index.ts` et `src/api/**` (les
 16 contrôleurs de sites + stats/shop/simulator/districts/cities/version/
-instagram-story), les services handlers ne servant que ces contrôleurs
-(`src/services/stats/**`, `simulator`, `shop/relevant-ads`,
-`api/validations`, `helpers/ip`), et les méthodes couplées à la réponse
-Express sur `Website` (`analyse()`/`digData()`/`res` — remplacées par
-`src/core`). Les paquets `express`, `cors`, `@types/express`,
-`@types/cors`, `@types/express-serve-static-core` sortent de
-`package.json`.
+instagram-story). Les méthodes couplées à la réponse Express sur `Website`
+(`analyse()`/`digData()`/`res`) sont remplacées par `src/core`. Les paquets
+`express`, `cors`, `@types/express`, `@types/cors`,
+`@types/express-serve-static-core` sortent de `package.json`.
+
+Les routes publiques en lecture seule (GET `/version`, `/cities/list`,
+`/shop`, `/simulator/:city`, `/simulator/mon-loyer/:city`,
+`/districts/geojson|list|address/:city`, `/stats/*`,
+`/instagram-story/latest.jpg`) sont **portées** dans `src/core` via
+`src/core/legacy-routes.ts` + le pont `src/core/legacy-http.ts`
+(`legacyGet`) : les handlers historiques `(req, res) => …` y sont servis
+par le `HttpRouter` Effect avec les mêmes routes, statuts et corps (le
+`paramMiddleware` de ville devient le `cityCheck` du pont). `GET
+/instagram-story/latest.jpg` reste servi pour le cron `NameAndShameStory`
+(Meta fetch `INSTAGRAM_STORY_IMAGE_URL`). `express.static('./json-data')`
+n'est pas repris (fichiers statiques servis à la racine) — voir proof.
 
 Entrées et scripts : `tsdown` ne bundle plus que `src/core/server.ts` +
 `src/instrument.ts` ; `npm run dev` → `tsx watch … src/core/server.ts`,
@@ -60,7 +69,7 @@ modules de l'app.
 - `Website` (sous-classes par site) ne garde que sa configuration et
   `mapping()` ; le registre (`src/core/registry.ts`) en fait la source du
   mapping par site.
-- `ApiErrorsService` reste pour la persistance des annonces incomplètes
+- `ApiErrorsService` est réduit à la persistance des annonces incomplètes
   (`saveIncompleteRent`, utilisée par le seam `Rents`) ; la réponse HTTP
-  et le reporting d'erreur Express (handler `index.ts`, `Website.analyse`)
-  sont remplacés par `src/core/routes.ts` + le seam `Notifier`.
+  et le reporting d'erreur (logger, alerte Slack, statut) sont remplacés
+  par `src/core/routes.ts` + le seam `Notifier` + `AdRejected.status`.

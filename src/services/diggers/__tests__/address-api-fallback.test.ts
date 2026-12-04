@@ -1,5 +1,5 @@
 import { Ad } from '@interfaces/ad'
-import { ApiErrorsService, ERROR_CODE } from '@services/api/errors'
+import { ERROR_CODE } from '@services/api/errors'
 import { AvailableCities } from '@services/city-config/classic-cities'
 import { AddressService } from '@services/diggers/address-service'
 import { DigService } from '@services/diggers/dig'
@@ -62,7 +62,6 @@ describe('DigService — unavailable address API', () => {
       msg: 'Request failed with status code 504',
       status: 504,
     })
-    expect(new ApiErrorsService(error as never).status).toBe(504)
   })
 
   it('propagates unexpected failures even with a known postal code', async () => {

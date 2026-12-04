@@ -7,8 +7,8 @@ import { Notifier, Rents } from './services'
 import { analyse } from './website'
 
 /**
- * Point d'entrée unique : remplace Website.analyse/digData (plus de `res`
- * Express). Le mapping du site vient du registre ; les effets de bord
+ * Point d'entrée unique : remplace l'ancien Website.analyse/digData (plus
+ * de réponse HTTP couplée). Le mapping du site vient du registre ; les effets de bord
  * (persistance, Slack) passent par les seams Rents / Notifier.
  */
 export const Analyse = {

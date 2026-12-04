@@ -4,12 +4,15 @@ import { HttpRouter } from 'effect/http'
 import { NodeHttpServer, NodeRuntime } from '@effect/platform-node'
 import { AppConfig, ConfigLive } from './config'
 import { CronLive } from './cron'
-import { SitesRoute } from './routes'
+import { InstagramStoryRoute, SitesRoute } from './routes'
+import { LegacyRoutes } from './legacy-routes'
 import { GeocoderLayer } from './runtime'
 import { Notifier, Rents } from './services'
 
 const Routes = Layer.mergeAll(
   SitesRoute,
+  InstagramStoryRoute,
+  LegacyRoutes,
   HttpRouter.cors({ allowedHeaders: ['content-type'] }),
 )
 
