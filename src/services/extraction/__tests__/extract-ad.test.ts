@@ -1,24 +1,24 @@
 import type { Mock } from 'vitest'
+import { Effect } from 'effect'
 import { generateObject, generateText } from 'ai'
 import { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Slack } from '@messenger/slack'
-import { extractAd } from '../extract-ad'
+import type { WebsiteType } from '@services/websites/website'
+import { Extractor, extractAd } from '../extract-ad'
 
 vi.mock('ai', () => ({
   generateObject: vi.fn(),
   generateText: vi.fn(),
 }))
 
-// Package ESM-only : on ne construit jamais le vrai provider, le modèle est mocké.
+// Package ESM-only : on ne construit jamais le vrai provider, le modèle est
+// mocké. Aucun env requis : la clé DEEPSEEK_API_KEY n'est lue que par le
+// vrai createDeepSeek, jamais par le mock.
 vi.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: vi.fn(() => vi.fn()),
 }))
-
-// CI tourne sans .env : la clé n'est jamais utilisée (provider mocké), mais
-// getModel() exige sa présence — on la fixe ici pour un test hermétique.
-process.env.DEEPSEEK_API_KEY = 'test-dummy-key'
 
 const mockGenerateObject = generateObject as Mock
 const mockGenerateText = generateText as Mock
@@ -26,6 +26,15 @@ const mockGenerateText = generateText as Mock
 afterEach(() => {
   vi.clearAllMocks()
 })
+
+/** Run le service Extractor (couche live, modèle mocké) en promise. */
+const runExtract = (html: string, platform: WebsiteType): Promise<Ad | null> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const extractor = yield* Extractor
+      return yield* extractor.extract(html, platform)
+    }).pipe(Effect.provide(Extractor.live)),
+  )
 
 /** Chaque test a son propre HTML : la clé de cache est le contenu réduit. */
 const rentalHtml = (marker: string): string => `
@@ -67,11 +76,11 @@ const extractedRental = (
   ...over,
 })
 
-describe('extractAd', () => {
+describe('Extractor.extract', () => {
   it('returns a validated Ad for a rental page', async () => {
     mockGenerateObject.mockResolvedValue({ object: extractedRental('valid') })
 
-    const ad = await extractAd(rentalHtml('valid'), 'leboncoin')
+    const ad = await runExtract(rentalHtml('valid'), 'leboncoin')
 
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
     // pas de retry interne du SDK : le seul retry est notre fallback
@@ -95,12 +104,32 @@ describe('extractAd', () => {
     expect(prompt).toContain('"@type":"Offer"')
   })
 
+  it('passe un schéma Standard Schema V1 (Effect) à generateObject', async () => {
+    mockGenerateObject.mockResolvedValue({ object: extractedRental('std') })
+
+    await runExtract(rentalHtml('std'), 'leboncoin')
+
+    const schema = mockGenerateObject.mock.calls[0][0].schema as {
+      '~standard': {
+        version: number
+        vendor: string
+        validate: unknown
+        jsonSchema?: { input: unknown }
+      }
+    }
+    expect(schema['~standard'].version).toBe(1)
+    expect(schema['~standard'].vendor).toBe('effect')
+    expect(typeof schema['~standard'].validate).toBe('function')
+    // convertisseur JSON Schema requis par le endpoint chat de DeepSeek
+    expect(typeof schema['~standard'].jsonSchema?.input).toBe('function')
+  })
+
   it('accepts a rental page with no visible id (the caller sets body.id)', async () => {
     mockGenerateObject.mockResolvedValue({
       object: extractedRental('sans-id', { id: null }),
     })
 
-    const ad = await extractAd(rentalHtml('sans-id'), 'bienici')
+    const ad = await runExtract(rentalHtml('sans-id'), 'bienici')
 
     expect(ad).toMatchObject({ id: '', price: 1200, surface: 45 })
   })
@@ -110,12 +139,12 @@ describe('extractAd', () => {
       object: extractedRental('vente', { isRental: false }),
     })
 
-    const ad = await extractAd(rentalHtml('vente'), 'leboncoin')
+    const ad = await runExtract(rentalHtml('vente'), 'leboncoin')
 
     expect(ad).toBeNull()
   })
 
-  it('rejects a price outside 100-20000 and notifies Slack', async () => {
+  it('rejects a price outside 100-20000 (ExtractionFailed) and notifies Slack', async () => {
     const sendMessage = vi
       .spyOn(Slack.prototype, 'sendMessage')
       .mockResolvedValue(undefined)
@@ -124,9 +153,10 @@ describe('extractAd', () => {
     })
 
     await expect(
-      extractAd(rentalHtml('prix-bas'), 'pap'),
+      runExtract(rentalHtml('prix-bas'), 'pap'),
     ).rejects.toMatchObject({
-      error: ERROR_CODE.Price,
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Price,
       msg: expect.stringContaining('50'),
     })
     expect(sendMessage).toHaveBeenCalledTimes(1)
@@ -136,8 +166,11 @@ describe('extractAd', () => {
       object: extractedRental('prix-haut', { price: 99999 }),
     })
     await expect(
-      extractAd(rentalHtml('prix-haut'), 'pap'),
-    ).rejects.toMatchObject({ error: ERROR_CODE.Price })
+      runExtract(rentalHtml('prix-haut'), 'pap'),
+    ).rejects.toMatchObject({
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Price,
+    })
     expect(sendMessage).toHaveBeenCalledTimes(2)
   })
 
@@ -152,9 +185,10 @@ describe('extractAd', () => {
       })
 
       await expect(
-        extractAd(rentalHtml(`prix-${price}`), 'pap'),
+        runExtract(rentalHtml(`prix-${price}`), 'pap'),
       ).rejects.toMatchObject({
-        error: ERROR_CODE.Price,
+        _tag: 'ExtractionFailed',
+        code: ERROR_CODE.Price,
         msg: expect.stringContaining(String(price)),
       })
     }
@@ -172,9 +206,10 @@ describe('extractAd', () => {
       })
 
       await expect(
-        extractAd(rentalHtml(`surface-${surface}`), 'seloger'),
+        runExtract(rentalHtml(`surface-${surface}`), 'seloger'),
       ).rejects.toMatchObject({
-        error: ERROR_CODE.Surface,
+        _tag: 'ExtractionFailed',
+        code: ERROR_CODE.Surface,
         msg: expect.stringContaining(String(surface)),
       })
     }
@@ -190,9 +225,10 @@ describe('extractAd', () => {
     })
 
     await expect(
-      extractAd(rentalHtml('surface'), 'seloger'),
+      runExtract(rentalHtml('surface'), 'seloger'),
     ).rejects.toMatchObject({
-      error: ERROR_CODE.Surface,
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Surface,
       msg: expect.stringContaining('800'),
     })
     expect(sendMessage).toHaveBeenCalledTimes(1)
@@ -205,41 +241,79 @@ describe('extractAd', () => {
       text: JSON.stringify(extractedRental('retry-ok')),
     })
 
-    const ad = await extractAd(rentalHtml('retry-ok'), 'orpi')
+    const ad = await runExtract(rentalHtml('retry-ok'), 'orpi')
 
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
     expect(mockGenerateText).toHaveBeenCalledTimes(1)
     expect(ad).toMatchObject({ id: 'id-retry-ok', price: 1200 })
   })
 
-  it('throws after the retry when the model keeps failing', async () => {
+  it('fails after the bounded Schedule retry when the model keeps failing', async () => {
     mockGenerateObject.mockRejectedValue(new Error('down'))
     mockGenerateText.mockRejectedValue(new Error('still down'))
 
     await expect(
-      extractAd(rentalHtml('retry-ko'), 'foncia'),
+      runExtract(rentalHtml('retry-ko'), 'foncia'),
     ).rejects.toMatchObject({
-      error: ERROR_CODE.Other,
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Other,
       msg: expect.stringContaining('still down'),
     })
+    // 1 tentative + 2 retries du Schedule borné
+    expect(mockGenerateObject).toHaveBeenCalledTimes(3)
+    expect(mockGenerateText).toHaveBeenCalledTimes(3)
+  })
+
+  it('succeeds on the last allowed retry (Schedule borné, appel idempotent)', async () => {
+    mockGenerateObject.mockRejectedValue(new Error('down'))
+    mockGenerateText
+      .mockRejectedValueOnce(new Error('still down'))
+      .mockRejectedValueOnce(new Error('still down'))
+      .mockResolvedValueOnce({
+        text: JSON.stringify(extractedRental('retry-last')),
+      })
+
+    const ad = await runExtract(rentalHtml('retry-last'), 'foncia')
+
+    expect(ad).toMatchObject({ id: 'id-retry-last', price: 1200 })
+    expect(mockGenerateObject).toHaveBeenCalledTimes(3)
+    expect(mockGenerateText).toHaveBeenCalledTimes(3)
+  })
+
+  it('does NOT retry a guardrail failure (deterministic, hors Schedule)', async () => {
+    const sendMessage = vi
+      .spyOn(Slack.prototype, 'sendMessage')
+      .mockResolvedValue(undefined)
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('garde-fou', { price: 50 }),
+    })
+
+    await expect(
+      runExtract(rentalHtml('garde-fou'), 'pap'),
+    ).rejects.toMatchObject({
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Price,
+    })
+
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
-    expect(mockGenerateText).toHaveBeenCalledTimes(1)
+    expect(mockGenerateText).not.toHaveBeenCalled()
+    expect(sendMessage).toHaveBeenCalledTimes(1)
   })
 
   it('serves a repeated page from the cache without calling the model again', async () => {
     mockGenerateObject.mockResolvedValue({ object: extractedRental('cache') })
     const html = rentalHtml('cache')
 
-    const first = await extractAd(html, 'leboncoin')
-    const second = await extractAd(html, 'leboncoin')
+    const first = await runExtract(html, 'leboncoin')
+    const second = await runExtract(html, 'leboncoin')
 
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
     expect(second).toEqual(first)
   })
 })
 
-describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => {
-  // Chaque cas passe par la seam extractAd : generateObject échoue, le
+describe('Extractor.extract — parsing de la réponse texte du modèle (LPB-4)', () => {
+  // Chaque cas passe par le service Extractor : generateObject échoue, le
   // fallback generateText renvoie le texte du tableau.
   const modelTextCases: Array<{ name: string; text: string }> = [
     {
@@ -276,7 +350,7 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
       mockGenerateObject.mockRejectedValue(new Error('json mode kaput'))
       mockGenerateText.mockResolvedValue({ text })
 
-      const ad = await extractAd(rentalHtml(`lpb4-${marker}`), 'leboncoin')
+      const ad = await runExtract(rentalHtml(`lpb4-${marker}`), 'leboncoin')
 
       expect(mockGenerateObject).toHaveBeenCalledTimes(1)
       expect(mockGenerateText).toHaveBeenCalledTimes(1)
@@ -292,15 +366,19 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
   ]
 
   it.each(invalidTextCases)(
-    'échoue proprement (ERROR_CODE.Other) sur : $name',
+    'échoue proprement (ExtractionFailed) sur : $name',
     async ({ name, text }) => {
       mockGenerateObject.mockRejectedValue(new Error('json mode kaput'))
       mockGenerateText.mockResolvedValue({ text })
 
       await expect(
-        extractAd(rentalHtml(`lpb4-ko-${name}`), 'leboncoin'),
-      ).rejects.toMatchObject({ error: ERROR_CODE.Other })
-      expect(mockGenerateText).toHaveBeenCalledTimes(1)
+        runExtract(rentalHtml(`lpb4-ko-${name}`), 'leboncoin'),
+      ).rejects.toMatchObject({
+        _tag: 'ExtractionFailed',
+        code: ERROR_CODE.Other,
+      })
+      // le Schedule a retenté 2 fois avant d'échouer
+      expect(mockGenerateText).toHaveBeenCalledTimes(3)
     },
   )
 
@@ -318,7 +396,7 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
       }),
     )
 
-    const ad = await extractAd(rentalHtml('lpb4-raw-rescue'), 'leboncoin')
+    const ad = await runExtract(rentalHtml('lpb4-raw-rescue'), 'leboncoin')
 
     expect(ad).toMatchObject({ id: 'id-raw-rescue', price: 1200, surface: 45 })
     // pas de second appel au modèle : le fallback generateText n'est pas lancé
@@ -343,7 +421,7 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
       text: JSON.stringify(extractedRental('raw-ko')),
     })
 
-    const ad = await extractAd(rentalHtml('lpb4-raw-ko'), 'leboncoin')
+    const ad = await runExtract(rentalHtml('lpb4-raw-ko'), 'leboncoin')
 
     expect(ad).toMatchObject({ id: 'id-raw-ko', price: 1200 })
     expect(mockGenerateObject).toHaveBeenCalledTimes(1)
@@ -351,7 +429,7 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
   })
 })
 
-describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () => {
+describe('Extractor.extract — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () => {
   // Fixture leboncoin-like construit à la main : un gros dictionnaire i18n
   // dans pageProps.messages + pageProps.ad. Le marqueur unique dans messages
   // sert à prouver que le contenu i18n n'atteint jamais le modèle.
@@ -417,7 +495,7 @@ describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () =>
     })
     const html = leboncoinHtml('lpb5-ad')
 
-    const ad = await extractAd(html, 'leboncoin')
+    const ad = await runExtract(html, 'leboncoin')
 
     const prompt = lastPrompt()
     // les champs de l'annonce sont présents dans l'entrée réduite
@@ -457,7 +535,7 @@ describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () =>
       <script id="__NEXT_DATA__" type="application/json">${JSON.stringify(nextData)}</script>
     </body></html>`
 
-    await extractAd(html, 'leboncoin')
+    await runExtract(html, 'leboncoin')
 
     expect(lastPrompt()).toContain('VALEUR_MESSAGES_LPB5_NOAD')
   })
@@ -470,7 +548,7 @@ describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () =>
       <script id="__NEXT_DATA__" type="application/json">{ "props": oops }</script>
     </body></html>`
 
-    await extractAd(html, 'leboncoin')
+    await runExtract(html, 'leboncoin')
 
     expect(lastPrompt()).toContain('{ "props": oops }')
   })
@@ -481,7 +559,7 @@ describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () =>
     })
     const html = leboncoinHtml('lpb5-autre')
 
-    await extractAd(html, 'bienici')
+    await runExtract(html, 'bienici')
 
     const prompt = lastPrompt()
     // plateforme non leboncoin : aucun trim, le dictionnaire i18n passe tel quel
@@ -489,5 +567,30 @@ describe('extractAd — réduction __NEXT_DATA__ à pageProps.ad (LPB-5)', () =>
     expect(prompt).toContain('message de traduction')
     expect(prompt).toContain('libertyData')
     expect(prompt).toContain('3300053897')
+  })
+})
+
+describe('extractAd — pont legacy promise', () => {
+  it('re-lève ExtractionFailed sous la forme historique { error, msg }', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('legacy-ko', { price: 50 }),
+    })
+
+    await expect(
+      extractAd(rentalHtml('legacy-ko'), 'pap'),
+    ).rejects.toMatchObject({
+      error: ERROR_CODE.Price,
+      msg: expect.stringContaining('50'),
+    })
+  })
+
+  it('retourne l Ad valide telle quelle', async () => {
+    mockGenerateObject.mockResolvedValue({
+      object: extractedRental('legacy-ok'),
+    })
+
+    const ad = await extractAd(rentalHtml('legacy-ok'), 'pap')
+
+    expect(ad).toMatchObject({ id: 'id-legacy-ok', price: 1200, surface: 45 })
   })
 })
