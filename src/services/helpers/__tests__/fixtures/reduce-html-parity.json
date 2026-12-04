@@ -58,5 +58,11 @@
     "platform": "foncia",
     "html": "<main><p>fragment 75005</p></main><nav>nav</nav>",
     "expected": "TEXT:\nfragment 75005"
+  },
+  {
+    "name": "template-exclu",
+    "platform": "pap",
+    "html": "<html><body>\n  <main>\n    <h1>Studio 1 pièce 75011</h1>\n    <div>850 € / mois</div>\n    <p>Studio lumineux proche métro Oberkampf.</p>\n    <template><div class=\"carte-visite\">MODELE carte visite yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</div></template>\n  </main>\n  <script type=\"application/ld+json\">{\"@type\":\"Offer\",\"price\":850}</script>\n</body></html>",
+    "expected": "JSON-LD:\n{\"@type\":\"Offer\",\"price\":850}\n\nTEXT:\nStudio 1 pièce 75011 850 € / mois Studio lumineux proche métro Oberkampf."
   }
 ]

@@ -45,9 +45,12 @@ export function reduceHtml(html: string, platform: WebsiteType): string {
 
   // On capture d'abord les données structurées, puis on retire TOUS les
   // scripts du DOM : body.textContent réinclurait sinon leur contenu une
-  // seconde fois sous TEXT.
+  // seconde fois sous TEXT. <template> aussi : jsdom garde son contenu dans
+  // un fragment à part (hors textContent), linkedom le mettrait dans TEXT.
   document
-    .querySelectorAll('script, style, nav, footer, header, noscript, iframe')
+    .querySelectorAll(
+      'script, style, nav, footer, header, noscript, iframe, template',
+    )
     .forEach((el) => el.remove())
 
   const main = document.querySelector('main') ?? document.body

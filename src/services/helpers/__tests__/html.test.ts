@@ -5,8 +5,8 @@ import fixtures from './fixtures/reduce-html-parity.json'
 /**
  * LPB-14 — parité jsdom -> linkedom : le output réduit doit être identique
  * à celui de l'ancienne implémentation jsdom sur les fixtures existantes.
- * Les `expected` du fichier fixture ont été capturés avec jsdom (voir
- * src/test-utils/lpb14-gen-fixtures.ts, exécuté avant la migration).
+ * Les `expected` du fichier fixture ont été capturés en exécutant le vrai
+ * reduceHtml jsdom (copie du code pre-LPB-14) avant la migration.
  */
 describe('reduceHtml — parité linkedom vs jsdom (LPB-14)', () => {
   it.each(
