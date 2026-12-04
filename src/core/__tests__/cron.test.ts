@@ -1,6 +1,9 @@
 import { Effect, Fiber } from 'effect'
 import { TestClock } from 'effect/testing'
+import * as Sentry from '@sentry/node'
 import { runJob } from '../cron'
+
+vi.mock('@sentry/node', () => ({ captureException: vi.fn() }))
 
 const run = (job: Parameters<typeof runJob>[0], hours: number) =>
   Effect.runPromise(
@@ -31,5 +34,24 @@ describe('runJob — cron Europe/Paris', () => {
     const task = vi.fn().mockRejectedValue(new Error('slack down'))
     await run({ name: 't', expr: '0 20 * * *', run: task }, 43)
     expect(task).toHaveBeenCalledTimes(2)
+  })
+
+  it('remonte chaque échec à Sentry quand job.sentry est vrai', async () => {
+    vi.mocked(Sentry.captureException).mockClear()
+    const task = vi.fn().mockRejectedValue(new Error('instagram down'))
+    await run({ name: 't', expr: '0 20 * * *', run: task, sentry: true }, 43)
+    expect(task).toHaveBeenCalledTimes(2)
+    expect(Sentry.captureException).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(Sentry.captureException).mock.calls[0][0]).toBeInstanceOf(
+      Error,
+    )
+  })
+
+  it('ne remonte pas à Sentry sans job.sentry', async () => {
+    vi.mocked(Sentry.captureException).mockClear()
+    const task = vi.fn().mockRejectedValue(new Error('boom'))
+    await run({ name: 't', expr: '0 20 * * *', run: task }, 43)
+    expect(task).toHaveBeenCalledTimes(2)
+    expect(Sentry.captureException).not.toHaveBeenCalled()
   })
 })
