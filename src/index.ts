@@ -1,3 +1,5 @@
+// Instrumentation Sentry : import premier obligatoire (init avant express).
+import './instrument'
 import { CronJobsService } from '@cronjobs/cronjobs'
 import * as Sentry from '@sentry/node'
 import cors from 'cors'
@@ -37,26 +39,9 @@ const app = express()
 
 app.use(cors())
 
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV === 'prod' ? 'production' : 'local',
-  integrations: [
-    // enable HTTP calls tracing
-    new Sentry.Integrations.Http({ tracing: true }),
-    // enable Express.js middleware tracing
-    new Sentry.Integrations.Express({ app }),
-  ],
-  // Performance Monitoring
-  tracesSampleRate: 1.0, //  Capture 100% of the transactions
-  // Set sampling rate for profiling - this is relative to tracesSampleRate
-  profilesSampleRate: 1.0,
-})
-
-// The request handler must be the first middleware on the app
-app.use(Sentry.Handlers.requestHandler())
-
-// TracingHandler creates a trace for every incoming request
-app.use(Sentry.Handlers.tracingHandler())
+// Depuis @sentry/node v10+ (natif OpenTelemetry), la création de traces pour
+// chaque requête entrante est automatique (intégrations Http/Express par
+// défaut) : plus de Sentry.Handlers.requestHandler()/tracingHandler().
 
 app.use(
   express.json({
@@ -107,7 +92,10 @@ if (process.env.CURRENT_ENV === 'prod') {
   new CronJobsService().watch()
 }
 
-app.use(Sentry.Handlers.errorHandler())
+// Capture les erreurs Express vers Sentry (pose aussi res.sentry, lu ci-dessous).
+// Doit être appelé après toutes les routes, avant le gestionnaire d'erreur maison.
+Sentry.setupExpressErrorHandler(app)
+
 app.use(function onError(
   err: ApiError | Error,
   req: Request,
