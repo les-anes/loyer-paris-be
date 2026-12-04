@@ -1,9 +1,8 @@
 import { createHash } from 'crypto'
 import { Context, Duration, Effect, Layer, Schedule, Schema } from 'effect'
-import { JSDOM } from 'jsdom'
 import type { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
-import { virtualConsole } from '@services/helpers/jsdome'
+import { reduceHtml } from '@services/helpers/html'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import * as cleanup from '@services/helpers/cleanup'
 import type { WebsiteType } from '@services/websites/website'
@@ -197,64 +196,6 @@ const extractCache = new LruCache<string, Ad | null>(
   CACHE_MAX_ENTRIES,
   CACHE_TTL_MS,
 )
-
-/**
- * LPB-5 : sur leboncoin, __NEXT_DATA__ embarque tout pageProps (dictionnaire
- * i18n messages, confidence, libertyData...) qui dwarf props.pageProps.ad.
- * On ne garde que props.pageProps.ad, re-sérialisé ; si absent ou illisible,
- * on retombe sur le contenu brut. Les autres plateformes gardent le blob
- * complet : leur schéma __NEXT_DATA__ n'est pas vérifié.
- */
-function trimNextData(nextData: string, platform: WebsiteType): string {
-  if (platform !== 'leboncoin') return nextData
-  try {
-    const ad = (
-      JSON.parse(nextData) as {
-        props?: { pageProps?: { ad?: unknown } }
-      }
-    )?.props.pageProps?.ad
-    if (ad != null && typeof ad === 'object') return JSON.stringify(ad)
-  } catch {
-    // JSON illisible : on garde le contenu brut.
-  }
-  return nextData
-}
-
-/** Strip script/style/nav/footer, keep main text + JSON-LD + __NEXT_DATA__. */
-function reduceHtml(html: string, platform: WebsiteType): string {
-  const { document } = new JSDOM(html, {
-    virtualConsole: virtualConsole(),
-  }).window
-
-  const jsonLd = [
-    ...document.querySelectorAll('script[type="application/ld+json"]'),
-  ]
-    .map((s) => s.textContent ?? '')
-    .filter(Boolean)
-    .join('\n')
-  const nextData = trimNextData(
-    document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? '',
-    platform,
-  )
-
-  // On capture d'abord les données structurées, puis on retire TOUS les
-  // scripts du DOM : body.textContent réinclurait sinon leur contenu une
-  // seconde fois sous TEXT.
-  document
-    .querySelectorAll('script, style, nav, footer, header, noscript, iframe')
-    .forEach((el) => el.remove())
-
-  const main = document.querySelector('main') ?? document.body
-  const text = (main?.textContent ?? '').replace(/\s+/g, ' ').trim()
-
-  return [
-    jsonLd ? `JSON-LD:\n${jsonLd}` : '',
-    nextData ? `__NEXT_DATA__:\n${nextData}` : '',
-    text ? `TEXT:\n${text}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n')
-}
 
 /** Cap ~8k tokens (le spike LPB-1 a vu un cas à 20k) : 1 token ~ 4 caracteres. */
 function capReduced(reduced: string): string {

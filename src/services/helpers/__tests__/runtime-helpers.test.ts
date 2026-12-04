@@ -1,7 +1,6 @@
 import type { MockInstance } from 'vitest'
 import { Request } from 'express'
 import { IpService } from '@services/helpers/ip'
-import { virtualConsole } from '@services/helpers/jsdome'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Vega } from '@services/helpers/vega'
 
@@ -94,17 +93,3 @@ describe('IpService', () => {
   })
 })
 
-describe('virtualConsole', () => {
-  it('laisse passer les erreurs jsdom sauf celles de feuille de style', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const vc = virtualConsole()
-
-    vc.emit('jsdomError', { message: 'Could not parse CSS stylesheet' })
-    expect(errorSpy).not.toHaveBeenCalled()
-
-    vc.emit('jsdomError', { message: 'autre chose' })
-    expect(errorSpy).toHaveBeenCalledWith({ message: 'autre chose' })
-
-    errorSpy.mockRestore()
-  })
-})
