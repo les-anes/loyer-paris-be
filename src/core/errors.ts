@@ -4,7 +4,7 @@ const IncompleteAd = Schema.Struct({
   id: Schema.String,
   website: Schema.String,
   url: Schema.String,
-  city: Schema.optional(Schema.Union(Schema.String, Schema.Null)),
+  city: Schema.optional(Schema.NullOr(Schema.String)),
 })
 
 /** Annonce inexploitable (4xx) : pas un bug. */

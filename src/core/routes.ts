@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node'
-import { Effect, Schema } from 'effect'
+import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 import { Analyse } from './analyse'
 import { AdRejected } from './errors'
@@ -7,7 +7,9 @@ import { isSite } from './registry'
 import { Notifier, Rents } from './services'
 
 const RequestBody = Schema.Struct({
-  id: Schema.String,
+  // id optionnel : l'ancien handler répondait 400 {error:'minimal', ...} quand
+  // l'extension n'en envoyait pas (le schéma ne doit pas court-circuiter ce rejet).
+  id: Schema.optional(Schema.String),
   platform: Schema.String,
   url: Schema.String,
   data: Schema.String,
@@ -30,7 +32,7 @@ const rejectedBody = (e: AdRejected) => ({
 export const dataV2 = (
   site: string,
   body: typeof RequestBody.Type,
-): Effect.Effect<HttpServerResponse, never, Rents | Notifier> => {
+): Effect.Effect<HttpServerResponse.HttpServerResponse, never, Rents | Notifier> => {
   if (!isSite(site)) {
     return Effect.succeed(HttpServerResponse.text('Not Found', { status: 404 }))
   }
@@ -59,7 +61,7 @@ export const dataV2 = (
 /** POST /:site/data — déprécié : 410 'deprecated', comme les contrôleurs v1. */
 export const dataDeprecated = (
   site: string,
-): Effect.Effect<HttpServerResponse> =>
+): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
   Effect.succeed(
     isSite(site)
       ? HttpServerResponse.text('deprecated', { status: 410 })
@@ -67,14 +69,14 @@ export const dataDeprecated = (
   )
 
 /** Une seule route par version : le site est un paramètre, plus de 16 routeurs. */
-export const SitesRoute = HttpRouter.addAll([
+export const SitesRoute = Layer.mergeAll(
   HttpRouter.add(
     'POST',
     '/:site/data/v2',
     Effect.gen(function* () {
       const { site } = yield* HttpRouter.params
       const body = yield* HttpServerRequest.schemaBodyJson(RequestBody).pipe(
-        Effect.catchAll(() => Effect.succeed(null)),
+        Effect.orElseSucceed(() => null),
       )
       if (!body) return HttpServerResponse.empty({ status: 400 })
       return yield* dataV2(site, body)
@@ -88,4 +90,4 @@ export const SitesRoute = HttpRouter.addAll([
       return yield* dataDeprecated(site)
     }),
   ),
-])
+)
