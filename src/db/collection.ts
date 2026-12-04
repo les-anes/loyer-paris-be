@@ -8,8 +8,8 @@ import type { Collection, Document, Filter, Sort } from 'mongodb'
  */
 export class MongoCollection<T> {
   private readonly decodeOne: (u: unknown) => T
-  private readonly decodeArray: (u: unknown) => T[]
   private readonly decodeLenientArray: (u: unknown) => T[]
+  private readonly encodeForWrite: (u: unknown) => Record<string, unknown>
 
   constructor(
     private readonly collection: () => Promise<Collection<Document>>,
@@ -19,11 +19,10 @@ export class MongoCollection<T> {
       s: unknown,
     ) => (u: unknown) => unknown
     this.decodeOne = (u) => decode(schema)(u) as T
-    this.decodeArray = (u) => decode(Schema.Array(schema))(u) as T[]
-    // `find` accepte une projection : on décode en mode "champs optionnels"
-    // pour tolérer les documents partiels.
     const fields = (schema as unknown as { fields: Record<string, unknown> })
       .fields
+    // `find` accepte une projection : on décode en mode "champs optionnels"
+    // pour tolérer les documents partiels.
     const lenient = Schema.Struct(
       Object.fromEntries(
         Object.entries(fields).map(([key, field]) => [
@@ -33,6 +32,26 @@ export class MongoCollection<T> {
       ),
     )
     this.decodeLenientArray = (u) => decode(Schema.Array(lenient))(u) as T[]
+    // Écriture : on encode via le schéma (champs requis validés, casts
+    // appliqués, `undefined` lâchés) — seul `_id` devient optionnel.
+    const writable = Schema.Struct(
+      Object.fromEntries(
+        Object.entries(fields).map(([key, field]) => [
+          key,
+          key === '_id' ? Schema.optional(field as never) : (field as never),
+        ]),
+      ),
+    )
+    const encode = Schema.encodeSync as (s: unknown) => (u: unknown) => unknown
+    this.encodeForWrite = (u) => {
+      const out = encode(writable)(u) as Record<string, unknown>
+      // `encodeSync` conserve les clés `undefined` ; BSON les sérialiserait
+      // en null — on les lâche ici.
+      for (const key of Object.keys(out)) {
+        if (out[key] === undefined) delete out[key]
+      }
+      return out
+    }
   }
 
   async find(
@@ -79,8 +98,13 @@ export class MongoCollection<T> {
     )
   }
 
+  /**
+   * Validation/encodage via le schéma avant insertion (équivalent du cast
+   * mongoose à l'écriture) : un document invalide est rejeté avant d'atteindre
+   * Mongo, et ne pourra donc pas casser le décodage des lectures.
+   */
   async insertOne(doc: Record<string, unknown>): Promise<unknown> {
     const col = await this.collection()
-    return await col.insertOne(doc as never)
+    return await col.insertOne(this.encodeForWrite(doc) as never)
   }
 }

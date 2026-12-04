@@ -1,5 +1,16 @@
-import { Schema } from 'effect'
+import { Schema, SchemaGetter } from 'effect'
 import { ObjectId, type IndexDescription } from 'mongodb'
+
+/**
+ * Coordonnée : stockée en string (comme le cast mongoose), l'app peut
+ * fournir un number — encodé en string à l'écriture.
+ */
+const Coordinate = Schema.Union([Schema.String, Schema.Number]).pipe(
+  Schema.encodeTo(Schema.String, {
+    decode: SchemaGetter.transform((s: string) => s as string | number),
+    encode: SchemaGetter.transform((v: string | number) => String(v)),
+  }),
+)
 
 /**
  * Document de la collection `rents`, décodé via Effect Schema.
@@ -20,8 +31,8 @@ export const RentDocument = Schema.Struct({
   url: Schema.optional(Schema.String),
   address: Schema.optional(Schema.String),
   postalCode: Schema.optional(Schema.String),
-  longitude: Schema.optional(Schema.String),
-  latitude: Schema.optional(Schema.String),
+  longitude: Schema.optional(Coordinate),
+  latitude: Schema.optional(Coordinate),
   hasFurniture: Schema.optional(Schema.Boolean),
   isHouse: Schema.optional(Schema.Boolean),
   roomCount: Schema.optional(Schema.Number),

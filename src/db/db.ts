@@ -29,6 +29,18 @@ import { ZoneRow, zoneIndexes, type ZoneDocument } from './zone.model'
 function makeConnection(uri: string, name: string, defaultDbName: string) {
   const client = new MongoClient(uri)
 
+  // Debug des requêtes en dev (ex-mongoose.set('debug') en CURRENT_ENV=dev).
+  if (process.env.CURRENT_ENV === 'dev') {
+    client.on('commandStarted', (event) => {
+      PrettyLog.call(
+        `MongoDB :: ${name} ${event.commandName}(${JSON.stringify(event.command)})`,
+      )
+    })
+  }
+  client.on('close', () => {
+    PrettyLog.call(`MongoDB :: disconnected ${name}`, 'green')
+  })
+
   const ready: Promise<Db> = client.connect().then(() => {
     PrettyLog.call(`MongoDB :: connected ${name}`, 'green')
     return client.db(client.options.dbName ?? defaultDbName)
