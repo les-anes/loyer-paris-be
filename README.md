@@ -37,6 +37,13 @@ L'instrumentation Sentry vit dans `src/instrument.ts` et est **préchargée avan
 - dev : `npm run dev` → `tsx watch --import ./src/instrument.ts …`
 - prod : `npm run start` → `node --import ./build/instrument.js …` (`build/instrument.js` est une entrée tsdown séparée)
 
+## App Effect (`src/core`, LPB-10)
+
+`src/core/server.ts` est l'app Effect (HttpRouter) qui remplacera l'entry Express `src/index.ts` (supprimée par T9) : une seule route `POST /:site/data/v2` (plus `POST /:site/data` → 410), le registre des sites dans `src/core/registry.ts`, `Analyse.run(site, body)` dans `src/core/analyse.ts`. L'entry Express reste en place et inchangée pour l'instant.
+
+- dev : `npm run dev:core` → `tsx watch --import ./src/instrument.ts … src/core/server.ts` (Sentry préchargé pareil)
+- prod : `npm run prod:core` → `node --import ./build/instrument.js … build/core/server.js`
+
 Ne pas réimporter `./instrument` depuis `src/index.ts` : dans le bundle ESM, tous les imports sont évalués avant le corps du module, l'init arriverait trop tard. Variables d'environnement : `SENTRY_DSN`, `CURRENT_ENV` (`prod` → environnement Sentry `production`). En cas d'erreur 5xx, le lien Sentry publié sur Slack provient de `Sentry.lastEventId()` (lu dans le gestionnaire d'erreur d'`index.ts`).
 
 Lint et formatage : `oxlint` / `oxfmt` (voir `.oxlintrc.json` et `.oxfmtrc.json`) — `npm run lint:fix` et `npm run format` pour corriger.

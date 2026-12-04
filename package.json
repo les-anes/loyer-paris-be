@@ -8,9 +8,11 @@
   },
   "scripts": {
     "dev": "tsx watch --import ./src/instrument.ts --env-file-if-exists=.env src/index.ts",
+    "dev:core": "tsx watch --import ./src/instrument.ts --env-file-if-exists=.env src/core/server.ts",
     "build": "tsdown",
     "build:prod": "tsdown",
     "prod": "node --import ./build/instrument.js --env-file-if-exists=.env build/index.js",
+    "prod:core": "node --import ./build/instrument.js --env-file-if-exists=.env build/core/server.js",
     "start": "npm run prod",
     "test": "vitest run",
     "test:ci": "vitest run",
