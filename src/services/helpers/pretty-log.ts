@@ -1,4 +1,4 @@
-/* eslint no-console: 0 */
+/* oxlint-disable no-console */
 import clc from 'cli-color'
 
 export class PrettyLog {

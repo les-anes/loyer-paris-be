@@ -24,9 +24,13 @@ Optionnel, avec [devenv](https://devenv.sh) : `devenv shell` fournit Node et npm
 
 ```sh
 npm ci
+npm run lint
+npm run format:check
 npm test
 npm run dev
 ```
+
+Lint et formatage : `oxlint` / `oxfmt` (voir `.oxlintrc.json` et `.oxfmtrc.json`) — `npm run lint:fix` et `npm run format` pour corriger.
 
 ## Known gaps
 
