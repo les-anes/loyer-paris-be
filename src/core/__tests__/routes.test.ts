@@ -88,7 +88,10 @@ describe('POST /:site/data/v2 — statuts et corps identiques à l’ancien Expr
   it('succès : 200 + annonce sérialisée, loyer persisté avec URL nettoyée', async () => {
     mockExtractAd.mockResolvedValue(AD)
     vi.spyOn(DigService.prototype, 'digInAd').mockResolvedValue(CLEAN_AD)
-    vi.spyOn(FilterFactory.prototype, 'currentEncadrementFilter').mockReturnValue({
+    vi.spyOn(
+      FilterFactory.prototype,
+      'currentEncadrementFilter',
+    ).mockReturnValue({
       find: () => Promise.resolve(FILTERED),
     } as never)
     const t = fakes()
@@ -134,7 +137,10 @@ describe('POST /:site/data/v2 — statuts et corps identiques à l’ancien Expr
   it('filtre sans correspondance : 422', async () => {
     mockExtractAd.mockResolvedValue(AD)
     vi.spyOn(DigService.prototype, 'digInAd').mockResolvedValue(CLEAN_AD)
-    vi.spyOn(FilterFactory.prototype, 'currentEncadrementFilter').mockReturnValue({
+    vi.spyOn(
+      FilterFactory.prototype,
+      'currentEncadrementFilter',
+    ).mockReturnValue({
       find: () => Promise.resolve(undefined),
     } as never)
     const t = fakes()
@@ -182,7 +188,10 @@ describe('POST /:site/data/v2 — statuts et corps identiques à l’ancien Expr
     const res = await run(t, dataV2('pap', body()))
     expect(res.status).toBe(500)
     expect(res.body._tag).toBe('Empty')
-    expect(t.send).toHaveBeenCalledWith('#errors', expect.stringContaining('500'))
+    expect(t.send).toHaveBeenCalledWith(
+      '#errors',
+      expect.stringContaining('500'),
+    )
     expect(t.saveIncomplete).not.toHaveBeenCalled()
   })
 

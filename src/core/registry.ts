@@ -37,7 +37,10 @@ const fromSubclass =
 
 /** Un site par entrée de WEBSITE_LIST ; la sous-classe fait office de config. */
 export const SiteRegistry: Record<WebsiteType, SiteConfig> = {
-  avendrealouer: { website: 'avendrealouer', mapping: fromSubclass(Avendrealouer) },
+  avendrealouer: {
+    website: 'avendrealouer',
+    mapping: fromSubclass(Avendrealouer),
+  },
   bellesdemeures: {
     website: 'bellesdemeures',
     mapping: fromSubclass(BellesDemeures),
@@ -54,11 +57,15 @@ export const SiteRegistry: Record<WebsiteType, SiteConfig> = {
   lefigaro: { website: 'lefigaro', mapping: fromSubclass(LeFigaro) },
   locservice: { website: 'locservice', mapping: fromSubclass(Locservice) },
   logicimmo: { website: 'logicimmo', mapping: fromSubclass(LogicImmo) },
-  luxresidence: { website: 'luxresidence', mapping: fromSubclass(LuxResidence) },
+  luxresidence: {
+    website: 'luxresidence',
+    mapping: fromSubclass(LuxResidence),
+  },
   orpi: { website: 'orpi', mapping: fromSubclass(Orpi) },
   pap: { website: 'pap', mapping: fromSubclass(Pap) },
   seloger: { website: 'seloger', mapping: fromSubclass(SeLoger) },
   superimmo: { website: 'superimmo', mapping: fromSubclass(Superimmo) },
 }
 
-export const isSite = (site: string): site is WebsiteType => site in SiteRegistry
+export const isSite = (site: string): site is WebsiteType =>
+  site in SiteRegistry

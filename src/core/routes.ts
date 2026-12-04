@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/node'
 import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
+import { Body } from '@interfaces/scrap-mapping'
 import { Analyse } from './analyse'
 import { AdRejected } from './errors'
 import { isSite } from './registry'
@@ -32,11 +33,15 @@ const rejectedBody = (e: AdRejected) => ({
 export const dataV2 = (
   site: string,
   body: typeof RequestBody.Type,
-): Effect.Effect<HttpServerResponse.HttpServerResponse, never, Rents | Notifier> => {
+): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  Rents | Notifier
+> => {
   if (!isSite(site)) {
     return Effect.succeed(HttpServerResponse.text('Not Found', { status: 404 }))
   }
-  return Analyse.run(site, body).pipe(
+  return Analyse.run(site, body as Body).pipe(
     Effect.map((ad) => HttpServerResponse.jsonUnsafe(ad)),
     Effect.catchTag('AdRejected', (e) =>
       Effect.succeed(
