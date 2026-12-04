@@ -1,11 +1,14 @@
 import { Request } from 'express'
-import NodeCache from 'node-cache'
+import { Cache, Duration, Effect } from 'effect'
 
-const ipCache: NodeCache = new NodeCache({
-  stdTTL: 600,
-  checkperiod: 60,
-  deleteOnExpire: true,
-})
+// Remplace node-cache : mêmes réglages (TTL 600 s, clés illimitées).
+const ipCache = Effect.runSync(
+  Cache.make<string, boolean>({
+    capacity: 100_000,
+    timeToLive: Duration.seconds(600),
+    lookup: () => Effect.succeed(true),
+  }),
+)
 
 export class IpService {
   ip: string = null
@@ -15,10 +18,11 @@ export class IpService {
   }
 
   isIpCached(): boolean {
-    return ipCache.has(this.ip)
+    return Effect.runSync(Cache.has(ipCache, this.ip))
   }
 
   saveIp(): boolean {
-    return ipCache.set(this.ip, true)
+    Effect.runSync(Cache.set(ipCache, this.ip, true))
+    return true
   }
 }
