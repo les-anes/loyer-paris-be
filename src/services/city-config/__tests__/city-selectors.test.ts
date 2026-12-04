@@ -185,7 +185,7 @@ describe('city-selectors — config statique des villes', () => {
           expect(periods).toEqual(configuredPeriods)
           expect(periods.at(-1).end).toBe(end)
         } finally {
-          (CITIES as Record<string, unknown>).lyon = original
+          ;(CITIES as Record<string, unknown>).lyon = original
         }
       },
     )

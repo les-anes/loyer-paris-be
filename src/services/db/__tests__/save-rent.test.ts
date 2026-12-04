@@ -195,9 +195,7 @@ describe('SaveRentService — pannes d’enregistrement', () => {
   })
 
   it('journalise les autres pannes sans les avaler', async () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const error = new Error('mongo down')
     vi.spyOn(Rent.prototype, 'save').mockRejectedValue(error)
 

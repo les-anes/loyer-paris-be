@@ -93,7 +93,10 @@ async function main(fileName: string) {
   // === Configurable Paths ===
 
   const inputPath = path.resolve(import.meta.dirname, `./data/${fileName}.kml`)
-  const outputPath = path.resolve(import.meta.dirname, `./data/${fileName}.json`)
+  const outputPath = path.resolve(
+    import.meta.dirname,
+    `./data/${fileName}.json`,
+  )
 
   const kmlString = fs.readFileSync(inputPath, 'utf-8')
   const geojsonFeatures = await kmlToGeojson(kmlString)

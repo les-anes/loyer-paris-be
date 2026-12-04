@@ -41,9 +41,7 @@ describe('Slack.sendMessage', () => {
 
   it('avale une panne du client sans faire échouer l’appelant', async () => {
     const error = new Error('slack down')
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await expect(
       withClient(vi.fn().mockRejectedValue(error)).sendMessage(
@@ -59,9 +57,10 @@ describe('Slack.sendMessage', () => {
     const log = vi.spyOn(PrettyLog, 'call')
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    await withClient(
-      vi.fn().mockRejectedValue(new Error('boom')),
-    ).sendMessage('#errors', 'boum')
+    await withClient(vi.fn().mockRejectedValue(new Error('boom'))).sendMessage(
+      '#errors',
+      'boum',
+    )
 
     expect(log).not.toHaveBeenCalled()
   })

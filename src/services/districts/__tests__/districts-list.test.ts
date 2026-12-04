@@ -29,14 +29,13 @@ const withFilter = (over: object = {}) => {
     getFirstDistrict: vi.fn().mockResolvedValue(null),
     digZoneInProperties: vi.fn().mockReturnValue('Zone sondée'),
     digCityInProperties: vi.fn().mockReturnValue('Ville sondée'),
-    buildGroupBy: vi.fn(
-      (arrondissement: string) => `groupe ${arrondissement}`,
-    ),
+    buildGroupBy: vi.fn((arrondissement: string) => `groupe ${arrondissement}`),
     ...over,
   }
-  vi
-    .spyOn(DistrictFilterFactory.prototype, 'currentDistrictFilter')
-    .mockReturnValue(filter as never)
+  vi.spyOn(
+    DistrictFilterFactory.prototype,
+    'currentDistrictFilter',
+  ).mockReturnValue(filter as never)
   return filter
 }
 

@@ -267,9 +267,9 @@ describe('ApiErrorsService — annonce incomplète', () => {
 
   it('tolère un doublon sans bruit', async () => {
     const log = vi.spyOn(PrettyLog, 'call')
-    vi
-      .spyOn(IncompleteRent.prototype, 'save')
-      .mockRejectedValue({ code: 11000 })
+    vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue({
+      code: 11000,
+    })
 
     await new ApiErrorsService({
       error: ERROR_CODE.BadLocation,
@@ -282,9 +282,7 @@ describe('ApiErrorsService — annonce incomplète', () => {
   })
 
   it('journalise les autres pannes d’enregistrement', async () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const error = new Error('mongo down')
     vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue(error)
 
@@ -300,9 +298,9 @@ describe('ApiErrorsService — annonce incomplète', () => {
 
   it('ne fait pas échouer l’appelant sur une panne d’enregistrement', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi
-      .spyOn(IncompleteRent.prototype, 'save')
-      .mockRejectedValue(new Error('mongo down'))
+    vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue(
+      new Error('mongo down'),
+    )
 
     await expect(
       new ApiErrorsService({

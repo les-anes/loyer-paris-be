@@ -106,9 +106,10 @@ describe('Website — server error reporting', () => {
 
   it('still responds with 400 for an unsupported city', async () => {
     const { website, res } = createWebsite()
-    vi
-      .spyOn(website, 'mapping')
-      .mockResolvedValue({ ...AD, cityLabel: 'zorglub' })
+    vi.spyOn(website, 'mapping').mockResolvedValue({
+      ...AD,
+      cityLabel: 'zorglub',
+    })
 
     const geocode = vi.spyOn(runtime, 'runPromise')
     await website.analyse()

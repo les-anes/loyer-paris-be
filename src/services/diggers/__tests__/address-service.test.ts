@@ -4,7 +4,6 @@ import { ERROR_CODE } from '@services/api/errors'
 import { AddressService } from '@services/diggers/address-service'
 import { closeDbConnections } from '@test-utils/website-test-harness'
 
-
 const ad = (over: Partial<Ad> = {}): Ad => ({ ...over }) as Ad
 
 afterAll(closeDbConnections)

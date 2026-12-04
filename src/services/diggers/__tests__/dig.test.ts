@@ -25,12 +25,14 @@ const withAddress = (
   coordinates = { lng: 2.37, lat: 48.85 },
   postalCode: string | null = '75011',
 ) => {
-  vi
-    .spyOn(PostalCodeService.prototype, 'getPostalCode')
-    .mockReturnValue(postalCode)
-  vi
-    .spyOn(AddressService.prototype, 'getAddress')
-    .mockResolvedValue([address, coordinates, null])
+  vi.spyOn(PostalCodeService.prototype, 'getPostalCode').mockReturnValue(
+    postalCode,
+  )
+  vi.spyOn(AddressService.prototype, 'getAddress').mockResolvedValue([
+    address,
+    coordinates,
+    null,
+  ])
 }
 
 afterAll(closeDbConnections)
