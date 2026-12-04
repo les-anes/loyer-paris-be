@@ -4,16 +4,17 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 import { Body } from '@interfaces/scrap-mapping'
 import { Analyse } from './analyse'
 import { AdRejected } from './errors'
-import { isSite } from './registry'
+import { siteFromSlug } from './registry'
 import { Notifier, Rents } from './services'
 
 const RequestBody = Schema.Struct({
-  // id optionnel : l'ancien handler répondait 400 {error:'minimal', ...} quand
-  // l'extension n'en envoyait pas (le schéma ne doit pas court-circuiter ce rejet).
+  // Tous les champs optionnels : l'ancien Express ne validait rien, les rejets
+  // métier (ex. {id, noMoreData:true} sans data → 400 {error:'minimal', ...})
+  // venaient de Website.mapping(), pas du parsing.
   id: Schema.optional(Schema.String),
-  platform: Schema.String,
-  url: Schema.String,
-  data: Schema.String,
+  platform: Schema.optional(Schema.String),
+  url: Schema.optional(Schema.String),
+  data: Schema.optional(Schema.String),
   noMoreData: Schema.optional(Schema.Boolean),
 })
 
@@ -29,16 +30,17 @@ const rejectedBody = (e: AdRejected) => ({
   ...(e.incompleteAd ? { incompleteAd: e.incompleteAd } : {}),
 })
 
-/** POST /:site/data/v2 — testable sans serveur : (site, body) → réponse HTTP. */
+/** POST /:site/data/v2 — testable sans serveur : (slug, body) → réponse HTTP. */
 export const dataV2 = (
-  site: string,
+  slug: string,
   body: typeof RequestBody.Type,
 ): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   never,
   Rents | Notifier
 > => {
-  if (!isSite(site)) {
+  const site = siteFromSlug(slug)
+  if (!site) {
     return Effect.succeed(HttpServerResponse.text('Not Found', { status: 404 }))
   }
   return Analyse.run(site, body as Body).pipe(
@@ -65,10 +67,10 @@ export const dataV2 = (
 
 /** POST /:site/data — déprécié : 410 'deprecated', comme les contrôleurs v1. */
 export const dataDeprecated = (
-  site: string,
+  slug: string,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
   Effect.succeed(
-    isSite(site)
+    siteFromSlug(slug)
       ? HttpServerResponse.text('deprecated', { status: 410 })
       : HttpServerResponse.text('Not Found', { status: 404 }),
   )

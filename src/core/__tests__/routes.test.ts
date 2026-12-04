@@ -1,13 +1,13 @@
 import type { Mock } from 'vitest'
 import { Effect, Layer } from 'effect'
-import { HttpServerResponse } from 'effect/http'
+import { HttpRouter, HttpServerResponse } from 'effect/http'
 import { Ad, CleanAd, FilteredResult } from '@interfaces/ad'
 import { DigService } from '@services/diggers/dig'
 import { extractAd } from '@services/extraction/extract-ad'
 import { FilterFactory } from '@services/filters/encadrement-filter/filter-factory'
 import { closeDbConnections } from '@test-utils/website-test-harness'
 import { Notifier, Rents } from '../services'
-import { dataDeprecated, dataV2 } from '../routes'
+import { dataDeprecated, dataV2, SitesRoute } from '../routes'
 
 vi.mock('@services/extraction/extract-ad')
 
@@ -219,6 +219,105 @@ describe('POST /:site/data — déprécié', () => {
 
   it('404 pour un site inconnu', async () => {
     const res = await Effect.runPromise(dataDeprecated('inconnu'))
+    expect(res.status).toBe(404)
+  })
+})
+
+/**
+ * Au travers du vrai HttpRouter (toWebHandler) : couvre les slugs d'URL
+ * historiques et le parsing du body, pas seulement dataV2 en direct.
+ */
+describe('POST /:site/... au travers du HttpRouter', () => {
+  const post = async (
+    t: ReturnType<typeof fakes>,
+    path: string,
+    body: unknown,
+  ) => {
+    const app = HttpRouter.toWebHandler(
+      Layer.mergeAll(
+        SitesRoute,
+        HttpRouter.cors({ allowedHeaders: ['content-type'] }),
+      ).pipe(Layer.provide(t.layer)),
+    )
+    await app.ready()
+    const res = await app.handler(
+      new Request(`http://x${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    )
+    const out = { status: res.status, text: await res.text() }
+    await app.dispose()
+    return out
+  }
+
+  it('slug historique /logic-immo → analyse (400 minimal), pas 404', async () => {
+    const t = fakes()
+    const res = await post(t, '/logic-immo/data/v2', {
+      id: '9',
+      platform: 'chrome',
+      noMoreData: true,
+    })
+    expect(res.status).toBe(400)
+    expect(JSON.parse(res.text)).toEqual({
+      error: 'minimal',
+      msg: 'no more data for logicimmo/chrome',
+    })
+    expect(mockExtractAd).not.toHaveBeenCalled()
+  })
+
+  it('slug historique /lux-residence → analyse, pas 404', async () => {
+    const t = fakes()
+    const res = await post(t, '/lux-residence/data/v2', {
+      id: '9',
+      platform: 'chrome',
+      noMoreData: true,
+    })
+    expect(res.status).toBe(400)
+    expect(JSON.parse(res.text)).toEqual({
+      error: 'minimal',
+      msg: 'no more data for luxresidence/chrome',
+    })
+  })
+
+  it('le WebsiteType nu (/logicimmo) n’est pas un slug : 404 comme avant', async () => {
+    const t = fakes()
+    const res = await post(t, '/logicimmo/data/v2', { id: '9' })
+    expect(res.status).toBe(404)
+  })
+
+  it('corps sans data/url/platform : rejet métier minimal, pas 400 vide', async () => {
+    const t = fakes()
+    const res = await post(t, '/pap/data/v2', {
+      id: '42',
+      platform: 'chrome',
+      noMoreData: true,
+    })
+    expect(res.status).toBe(400)
+    expect(JSON.parse(res.text)).toEqual({
+      error: 'minimal',
+      msg: 'no more data for pap/chrome',
+    })
+  })
+
+  it('POST /logic-immo/data → 410 deprecated', async () => {
+    const t = fakes()
+    const res = await post(t, '/logic-immo/data', { id: '9' })
+    expect(res.status).toBe(410)
+    expect(res.text).toBe('deprecated')
+  })
+
+  it('POST /pap/data → 410 deprecated', async () => {
+    const t = fakes()
+    const res = await post(t, '/pap/data', { id: '1' })
+    expect(res.status).toBe(410)
+    expect(res.text).toBe('deprecated')
+  })
+
+  it('slug inconnu → 404', async () => {
+    const t = fakes()
+    const res = await post(t, '/inconnu/data/v2', { id: '1' })
     expect(res.status).toBe(404)
   })
 })

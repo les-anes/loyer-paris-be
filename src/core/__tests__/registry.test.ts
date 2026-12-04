@@ -4,7 +4,7 @@ import { Body } from '@interfaces/scrap-mapping'
 import { PARTICULIER, WEBSITE_LIST } from '@services/websites/website'
 import { extractAd } from '@services/extraction/extract-ad'
 import { closeDbConnections } from '@test-utils/website-test-harness'
-import { isSite, SiteRegistry } from '../registry'
+import { isSite, siteFromSlug, siteSlug, SiteRegistry } from '../registry'
 
 vi.mock('@services/extraction/extract-ad')
 
@@ -41,6 +41,18 @@ describe('SiteRegistry — un site par entrée de WEBSITE_LIST', () => {
       expect(SiteRegistry[site].website).toBe(site)
     }
     expect(isSite('inconnu')).toBe(false)
+  })
+
+  it('slugs d’URL historiques : /logic-immo et /lux-residence résolus', () => {
+    expect(siteSlug('logicimmo')).toBe('logic-immo')
+    expect(siteSlug('luxresidence')).toBe('lux-residence')
+    expect(siteSlug('pap')).toBe('pap')
+    expect(siteFromSlug('logic-immo')).toBe('logicimmo')
+    expect(siteFromSlug('lux-residence')).toBe('luxresidence')
+    expect(siteFromSlug('pap')).toBe('pap')
+    // le WebsiteType nu n'est pas un slug d'URL
+    expect(siteFromSlug('logicimmo')).toBeUndefined()
+    expect(siteFromSlug('inconnu')).toBeUndefined()
   })
 
   it('chaque mapping passe la plateforme du site à extractAd', async () => {

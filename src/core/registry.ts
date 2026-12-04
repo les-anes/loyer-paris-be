@@ -1,6 +1,6 @@
 import { Ad } from '@interfaces/ad'
 import { Body } from '@interfaces/scrap-mapping'
-import { Website, WebsiteType } from '@services/websites/website'
+import { WEBSITE_LIST, Website, WebsiteType } from '@services/websites/website'
 import { Avendrealouer } from '@services/websites/avendrealouer/avendrealouer'
 import { BellesDemeures } from '@services/websites/bellesdemeures/bellesdemeures'
 import { BienIci } from '@services/websites/bienici/bienici'
@@ -69,3 +69,18 @@ export const SiteRegistry: Record<WebsiteType, SiteConfig> = {
 
 export const isSite = (site: string): site is WebsiteType =>
   site in SiteRegistry
+
+/**
+ * Slugs d'URL historiques (montages Express de src/index.ts) : seuls
+ * /logic-immo et /lux-residence diffèrent du WebsiteType.
+ */
+export const siteSlug = (website: WebsiteType): string =>
+  website === 'logicimmo'
+    ? 'logic-immo'
+    : website === 'luxresidence'
+      ? 'lux-residence'
+      : website
+
+/** Inverse : slug d'URL → WebsiteType (undefined si slug inconnu). */
+export const siteFromSlug = (slug: string): WebsiteType | undefined =>
+  WEBSITE_LIST.find((w) => siteSlug(w) === slug)
