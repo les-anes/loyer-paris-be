@@ -12,10 +12,26 @@ import {
 import { AvailableMainCities } from '@services/city-config/main-cities'
 import { DistrictFilterFactory } from '@services/filters/district-filter/district-filter-factory'
 import { YearBuiltService } from '@services/helpers/year-built'
+import { Cache, Duration, Effect } from 'effect'
 import * as fs from 'fs'
-import * as path from 'path'
-import { Memoize } from 'typescript-memoize'
 import { getJsonPath } from './json-path'
+
+// Remplace @Memoize() : un arrêté est lu une fois par fichier, gardé 24 h.
+const rangeRentsCache = Effect.runSync(
+  Cache.make<string, EncadrementItem[], Error>({
+    capacity: 64,
+    timeToLive: Duration.hours(24),
+    lookup: (jsonPath) =>
+      Effect.try({
+        try: () =>
+          JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as EncadrementItem[],
+        catch: (err) =>
+          new Error(
+            `arrêté illisible : ${jsonPath} (${(err as Error).message})`,
+          ),
+      }),
+  }),
+)
 
 export abstract class FilterParent {
   infoToFilter: InfoToFilter = null
@@ -191,7 +207,6 @@ export abstract class FilterParent {
         : null
   }
 
-  @Memoize()
   protected rangeRentsJson(): EncadrementItem[] {
     const jsonPath = getJsonPath(
       this.mainCity,
@@ -200,12 +215,6 @@ export abstract class FilterParent {
 
     // On échoue bruyamment — un arrêté absent ou illisible doit se voir — mais
     // en nommant le fichier fautif, sinon l'erreur est un SyntaxError anonyme.
-    try {
-      return JSON.parse(fs.readFileSync(path.join(jsonPath), 'utf8'))
-    } catch (err) {
-      throw new Error(
-        `arrêté illisible : ${jsonPath} (${(err as Error).message})`,
-      )
-    }
+    return Effect.runSync(Cache.get(rangeRentsCache, jsonPath))
   }
 }
