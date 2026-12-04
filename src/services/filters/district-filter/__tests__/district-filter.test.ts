@@ -30,16 +30,16 @@ const geojsonDouble = (
   rows: Record<string, ZoneDocument[]> = {},
   coordinate: ZoneDocument | null = null,
 ) => ({
-  find: jest.fn((query: Record<string, unknown>) => ({
+  find: vi.fn((query: Record<string, unknown>) => ({
     lean: async () => {
       const keys = Object.keys(query)
       return keys.length === 0 ? (rows.$all ?? []) : (rows[keys[0]] ?? [])
     },
   })),
-  findOne: jest.fn(() => ({ lean: async () => coordinate })),
+  findOne: vi.fn(() => ({ lean: async () => coordinate })),
 })
 
-const fakeCollection = jest.fn() as unknown as Model<ZoneDocument>
+const fakeCollection = vi.fn() as unknown as Model<ZoneDocument>
 
 const buildFilter = (
   options: {

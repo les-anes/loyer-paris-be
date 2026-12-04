@@ -3,10 +3,10 @@ import { Coordinate, AddressItem } from '@interfaces/shared'
 import { AvailableCities } from '@services/city-config/classic-cities'
 import { regexString } from '@services/helpers/regex'
 import * as cleanup from '@services/helpers/cleanup'
-import { AddressResponse, DataGouvAddressItem } from '@interfaces/address'
-import axios, { AxiosError } from 'axios'
-import { PrettyLog } from '@services/helpers/pretty-log'
-import { inseeCode } from '@services/city-config/city-selectors'
+import { DataGouvAddressItem } from '@interfaces/address'
+import { runtime } from '@core/runtime'
+import { Geocoder } from '@core/geocoder'
+import { GeocoderUnavailable } from '@core/errors'
 import { ERROR_CODE } from '@services/api/errors'
 
 export class AddressService {
@@ -26,49 +26,16 @@ export class AddressService {
     city: AvailableCities,
     query: string,
   ): Promise<DataGouvAddressItem[]> {
-    if (query.trim().length < 4) return []
-
-    const limit = 5
-    const url = `https://data.geopf.fr/geocodage/completion/?text=${query}+${city}&type=StreetAddress&maximumResponses=${limit}`
-    // const url = `https://api-adresse.data.gouv.fr/search/?q=${query}+${city}&limit=${limit}&citycode=${inseeCode(city)}&autocomplete=1`
-    const retries = 5
-    const baseDelay = 1000
-    const factor = 2
-
-    for (let attempt = 1; attempt <= retries; attempt++) {
-      try {
-        const response = await axios(url)
-        return this.convertGeoPfDataToDataGouvAddressItem(
-          response.data,
-          inseeCode(city),
-        )
-
-        // const dataGouv: DataGouvAddress = response.data
-        // return dataGouv.features
-      } catch (err) {
-        const error = err as AxiosError
-        const status = error?.response?.status
-        const isTimeoutOr504 = status === 504 || error.code === 'ECONNABORTED'
-
-        PrettyLog.call(`Tentative ${attempt} échouée`, 'yellow')
-        PrettyLog.call(JSON.stringify(error), 'red')
-
-        if (isTimeoutOr504 || attempt >= retries) {
-          throw Object.assign(new Error(error.message, { cause: err }), {
-            error: ERROR_CODE.ApiAdresseError,
-            msg: error.message,
-            status: status ?? error.status,
-          })
-        }
-
-        // ⏳ Délai doublé à chaque tentative : 1s, 2s, 4s, 8s...
-        const wait = baseDelay * Math.pow(factor, attempt - 1)
-        PrettyLog.call(`Nouvelle tentative dans ${wait / 1000}s`, 'blue')
-        await new Promise((resolve) => setTimeout(resolve, wait))
-      }
-    }
-
-    return []
+    return runtime
+      .runPromise(Geocoder.use((g) => g.complete(city, query)))
+      .catch((e: GeocoderUnavailable) => {
+        // Contrat historique : objet jeté {error, msg, status} lu par ApiErrorsService
+        throw Object.assign(new Error(e.msg, { cause: e }), {
+          error: ERROR_CODE.ApiAdresseError,
+          msg: e.msg,
+          status: e.status,
+        })
+      })
   }
 
   async getAddress(): Promise<[string, Coordinate, Coordinate]> {
@@ -207,43 +174,5 @@ export class AddressService {
         return this.coordinates || coordinatesFromAd
       }
     }
-  }
-
-  private static convertGeoPfDataToDataGouvAddressItem(
-    result: AddressResponse,
-    citycode: string,
-  ): DataGouvAddressItem[] {
-    if (!result.results?.length) return []
-
-    return result.results.map((r) => {
-      // Extraction du numéro de rue s’il est présent dans le libellé
-      const houseNumberMatch = r.fulltext.match(/^\d+/)
-      const housenumber = houseNumberMatch ? houseNumberMatch[0] : ''
-
-      // Construction de l'identifiant (fictif mais cohérent)
-      const id = `${citycode}_${r.street?.replace(/\s+/g, '_')}_${housenumber || '00000'}`
-
-      return {
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [r.x, r.y],
-        },
-        properties: {
-          label: r.fulltext,
-          score: 1,
-          housenumber,
-          id,
-          name: `${housenumber ? housenumber + ' ' : ''}${r.street}`,
-          postcode: r.zipcode,
-          citycode,
-          x: r.x,
-          y: r.y,
-          city: r.city,
-          importance: 1,
-          street: r.street,
-        },
-      }
-    })
   }
 }

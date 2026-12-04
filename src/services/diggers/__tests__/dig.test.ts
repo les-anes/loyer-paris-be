@@ -25,23 +25,23 @@ const withAddress = (
   coordinates = { lng: 2.37, lat: 48.85 },
   postalCode: string | null = '75011',
 ) => {
-  jest
+  vi
     .spyOn(PostalCodeService.prototype, 'getPostalCode')
     .mockReturnValue(postalCode)
-  jest
+  vi
     .spyOn(AddressService.prototype, 'getAddress')
     .mockResolvedValue([address, coordinates, null])
 }
 
 afterAll(closeDbConnections)
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 /**
  * getEmpriseBatieBuilding est typé comme renvoyant un document Mongoose
  * complet : le double passe donc par un cast, comme ailleurs dans ce dépôt.
  */
 const withBuilding = (properties: object | null) =>
-  jest
+  vi
     .spyOn(YearBuiltService, 'getEmpriseBatieBuilding')
     .mockResolvedValue((properties === null ? null : { properties }) as never)
 
@@ -400,7 +400,7 @@ describe('DigService.digInAd — année de construction', () => {
   })
 
   it('ne consulte pas le bâti hors de Paris', async () => {
-    const spy = jest.spyOn(YearBuiltService, 'getEmpriseBatieBuilding')
+    const spy = vi.spyOn(YearBuiltService, 'getEmpriseBatieBuilding')
 
     const clean = await new DigService(ad()).digInAd('lyon')
 

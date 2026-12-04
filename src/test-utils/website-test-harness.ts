@@ -6,7 +6,7 @@ import { disconnect } from 'mongoose'
  * Réponse Express inerte. Partagée par tous les tests de sites.
  */
 export function mockExpressResponse(): Response {
-  const res = { json: jest.fn(), status: jest.fn() }
+  const res = { json: vi.fn(), status: vi.fn() }
   res.status.mockReturnValue(res)
   return res as unknown as Response
 }

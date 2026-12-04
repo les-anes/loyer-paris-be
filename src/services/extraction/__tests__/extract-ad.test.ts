@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import { generateObject, generateText } from 'ai'
 import { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
@@ -5,25 +6,25 @@ import { PrettyLog } from '@services/helpers/pretty-log'
 import { Slack } from '@messenger/slack'
 import { extractAd } from '../extract-ad'
 
-jest.mock('ai', () => ({
-  generateObject: jest.fn(),
-  generateText: jest.fn(),
+vi.mock('ai', () => ({
+  generateObject: vi.fn(),
+  generateText: vi.fn(),
 }))
 
 // Package ESM-only : on ne construit jamais le vrai provider, le modèle est mocké.
-jest.mock('@ai-sdk/deepseek', () => ({
-  createDeepSeek: jest.fn(() => jest.fn()),
+vi.mock('@ai-sdk/deepseek', () => ({
+  createDeepSeek: vi.fn(() => vi.fn()),
 }))
 
 // CI tourne sans .env : la clé n'est jamais utilisée (provider mocké), mais
 // getModel() exige sa présence — on la fixe ici pour un test hermétique.
 process.env.DEEPSEEK_API_KEY = 'test-dummy-key'
 
-const mockGenerateObject = generateObject as jest.Mock
-const mockGenerateText = generateText as jest.Mock
+const mockGenerateObject = generateObject as Mock
+const mockGenerateText = generateText as Mock
 
 afterEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
 })
 
 /** Chaque test a son propre HTML : la clé de cache est le contenu réduit. */
@@ -115,7 +116,7 @@ describe('extractAd', () => {
   })
 
   it('rejects a price outside 100-20000 and notifies Slack', async () => {
-    const sendMessage = jest
+    const sendMessage = vi
       .spyOn(Slack.prototype, 'sendMessage')
       .mockResolvedValue(undefined)
     mockGenerateObject.mockResolvedValue({
@@ -141,7 +142,7 @@ describe('extractAd', () => {
   })
 
   it('rejects a non-positive price before cleanup and notifies Slack', async () => {
-    const sendMessage = jest
+    const sendMessage = vi
       .spyOn(Slack.prototype, 'sendMessage')
       .mockResolvedValue(undefined)
 
@@ -161,7 +162,7 @@ describe('extractAd', () => {
   })
 
   it('rejects a non-positive surface before cleanup and notifies Slack', async () => {
-    const sendMessage = jest
+    const sendMessage = vi
       .spyOn(Slack.prototype, 'sendMessage')
       .mockResolvedValue(undefined)
 
@@ -181,7 +182,7 @@ describe('extractAd', () => {
   })
 
   it('rejects a surface outside 5-500 m2 and notifies Slack', async () => {
-    const sendMessage = jest
+    const sendMessage = vi
       .spyOn(Slack.prototype, 'sendMessage')
       .mockResolvedValue(undefined)
     mockGenerateObject.mockResolvedValue({
@@ -304,7 +305,7 @@ describe('extractAd — parsing de la réponse texte du modèle (LPB-4)', () => 
   )
 
   it('réutilise le texte brut de l erreur (NoObjectGeneratedError.text) sans second appel au modèle', async () => {
-    const prettyLog = jest.spyOn(PrettyLog, 'call').mockImplementation(() => {})
+    const prettyLog = vi.spyOn(PrettyLog, 'call').mockImplementation(() => {})
     // ai v7 : NoObjectGeneratedError porte le texte brut du modèle dans .text
     const rawText =
       '```json\n' +

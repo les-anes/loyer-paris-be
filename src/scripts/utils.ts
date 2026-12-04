@@ -47,7 +47,7 @@ export async function fetchObservatoiresDesLoyers(
 
   do {
     const fileName = `Base_OP_${year}_L${observatoire}.zip`
-    const targetPath = path.resolve(__dirname, './data', fileName)
+    const targetPath = path.resolve(import.meta.dirname, './data', fileName)
     try {
       const url = `https://www.observatoires-des-loyers.org/datagouv/${year}/Base_OP_${year}_L${observatoire}.zip`
       // eslint-disable-next-line no-console
@@ -77,9 +77,9 @@ export async function fetchObservatoiresDesLoyers(
 
 export async function unzip(year: string, observatoire: string) {
   const fileName = `Base_OP_${year}_L${observatoire}.zip`
-  const zipPath = path.resolve(__dirname, './data', fileName)
+  const zipPath = path.resolve(import.meta.dirname, './data', fileName)
 
-  const outputDir = path.resolve(__dirname, 'data')
+  const outputDir = path.resolve(import.meta.dirname, 'data')
 
   const zip = new AdmZip(zipPath)
 
@@ -111,7 +111,7 @@ export async function observatoireVerification(
   year: string,
 ): Promise<boolean> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -184,7 +184,7 @@ export async function readCityList(
   year: string,
 ): Promise<string[]> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -239,7 +239,7 @@ export async function getCityByInsee(
   year: string,
 ): Promise<{ [city: string]: string }> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -304,7 +304,7 @@ export async function getZonesByInsee(
   year: string,
 ): Promise<{ [city: string]: string[] }> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -379,7 +379,7 @@ export async function getHouse(
   year: string,
 ): Promise<boolean> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `Base_OP_${year}_L${observatoire}.csv`,
   )
@@ -416,7 +416,7 @@ export async function getBuiltYearRangeEnd(
   year: string,
 ): Promise<boolean> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `Base_OP_${year}_L${observatoire}.csv`,
   )

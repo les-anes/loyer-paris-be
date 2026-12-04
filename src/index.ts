@@ -1,7 +1,3 @@
-import dotenv from 'dotenv'
-import 'module-alias/register'
-dotenv.config()
-
 import { CronJobsService } from '@cronjobs/cronjobs'
 import * as Sentry from '@sentry/node'
 import cors from 'cors'

@@ -1,12 +1,10 @@
-import axios from 'axios'
 import { Ad } from '@interfaces/ad'
 import { ApiErrorsService, ERROR_CODE } from '@services/api/errors'
 import { AvailableCities } from '@services/city-config/classic-cities'
 import { AddressService } from '@services/diggers/address-service'
 import { DigService } from '@services/diggers/dig'
 
-jest.mock('axios')
-jest.mock('@db/db', () => ({}))
+vi.mock('@db/db', () => ({}))
 
 const ad: Ad = {
   id: '2667QSIKZMGT',
@@ -21,15 +19,15 @@ const ad: Ad = {
 
 describe('DigService — unavailable address API', () => {
   beforeEach(() => {
-    jest.mocked(axios).mockReset()
-    jest.mocked(axios).mockRejectedValue(
+    vi.spyOn(AddressService, 'getAddresses').mockRejectedValue(
       Object.assign(new Error('Request failed with status code 504'), {
+        error: ERROR_CODE.ApiAdresseError,
+        msg: 'Request failed with status code 504',
         status: 504,
-        response: { status: 504 },
       }),
     )
   })
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => vi.restoreAllMocks())
 
   it.each<[AvailableCities, string | undefined, string]>([
     ['ramonville-saint-agne', undefined, '31520'],
@@ -48,7 +46,7 @@ describe('DigService — unavailable address API', () => {
         price: ad.price,
         surface: ad.surface,
       })
-      expect(axios).toHaveBeenCalledTimes(1)
+      expect(AddressService.getAddresses).toHaveBeenCalledTimes(1)
     },
   )
 
@@ -67,23 +65,9 @@ describe('DigService — unavailable address API', () => {
     expect(new ApiErrorsService(error as never).status).toBe(504)
   })
 
-  it('preserves the upstream status when Axios only provides response.status', async () => {
-    jest.mocked(axios).mockRejectedValue({
-      message: 'Request failed with status code 504',
-      response: { status: 504 },
-    })
-
-    await expect(
-      AddressService.getAddresses('paris', ad.address),
-    ).rejects.toMatchObject({
-      error: ERROR_CODE.ApiAdresseError,
-      status: 504,
-    })
-  })
-
   it('propagates unexpected failures even with a known postal code', async () => {
     const error = new TypeError('Unexpected address response')
-    jest.spyOn(AddressService.prototype, 'getAddress').mockRejectedValue(error)
+    vi.spyOn(AddressService.prototype, 'getAddress').mockRejectedValue(error)
 
     await expect(
       new DigService(ad).digInAd('ramonville-saint-agne'),

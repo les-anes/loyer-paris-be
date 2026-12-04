@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import { Ad } from '@interfaces/ad'
 import { Body } from '@interfaces/scrap-mapping'
 import { ERROR_CODE } from '@services/api/errors'
@@ -25,12 +26,12 @@ import {
 } from '@test-utils/website-test-harness'
 import { Response } from 'express'
 
-jest.mock('@services/extraction/extract-ad')
+vi.mock('@services/extraction/extract-ad')
 
-const mockExtractAd = extractAd as jest.Mock
+const mockExtractAd = extractAd as Mock
 
 afterAll(closeDbConnections)
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 beforeEach(() => {
   mockExtractAd.mockReset()
 })

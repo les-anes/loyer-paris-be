@@ -3,9 +3,11 @@ import statsRouter from '@api/stats.controller'
 import { Rent } from '@db/db'
 import { DistrictsList } from '@services/districts/districts-list'
 
-jest.mock('@db/db', () => ({
-  Rent: { find: jest.fn(), aggregate: jest.fn() },
-}))
+vi.mock('@db/db', async (importOriginal) => {
+  // Les modèles Geojson sont lus à l'import : on garde les vrais, on remplace Rent.
+  const actual = await importOriginal<typeof import('@db/db')>()
+  return { ...actual, Rent: { find: vi.fn(), aggregate: vi.fn() } }
+})
 
 function requestStats(url: string): Promise<{ status: number; body: unknown }> {
   return new Promise((resolve, reject) => {
@@ -33,8 +35,8 @@ describe.each([
   'chloropleth-map',
   'map',
 ])('/%s/:city', (route) => {
-  beforeEach(() => jest.clearAllMocks())
-  afterEach(() => jest.restoreAllMocks())
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => vi.restoreAllMocks())
 
   it.each(['all', 'unknown-city'])(
     'rejects %s before accessing city data',
@@ -49,12 +51,12 @@ describe.each([
   )
 
   it('still processes a supported city', async () => {
-    jest.spyOn(DistrictsList.prototype, 'currentGeodata').mockResolvedValue({
+    vi.spyOn(DistrictsList.prototype, 'currentGeodata').mockResolvedValue({
       type: 'FeatureCollection',
       features: [],
     })
-    jest.mocked(Rent.find).mockResolvedValue([])
-    jest.mocked(Rent.aggregate).mockResolvedValue([])
+    vi.mocked(Rent.find).mockResolvedValue([])
+    vi.mocked(Rent.aggregate).mockResolvedValue([])
 
     const response = await requestStats(`/${route}/lyon`)
 

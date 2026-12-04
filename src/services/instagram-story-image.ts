@@ -57,8 +57,8 @@ export async function createInstagramStoryImage(
         text: `<span foreground="${color}">${escapeXml(value)}</span>`,
         font: `Garnett${bold ? ' Bold' : ''} ${size}`,
         fontfile: path.join(
-          __dirname,
-          '../assets/fonts',
+          // relatif à la racine du projet (cwd) : identique en dev (tsx) et dans le bundle
+          path.resolve('src/assets/fonts'),
           `Garnett-${bold ? 'Bold' : 'Regular'}.ttf`,
         ),
         dpi: 72,

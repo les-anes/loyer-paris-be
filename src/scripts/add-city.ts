@@ -241,13 +241,13 @@ async function main() {
   )
 
   await fs.promises.unlink(
-    path.resolve(__dirname, './data', `L${observatoire}_zone_elem_${year}.kml`),
+    path.resolve(import.meta.dirname, './data', `L${observatoire}_zone_elem_${year}.kml`),
   )
   await fs.promises.unlink(
-    path.resolve(__dirname, './data', `L${observatoire}Zonage${year}.csv`),
+    path.resolve(import.meta.dirname, './data', `L${observatoire}Zonage${year}.csv`),
   )
   await fs.promises.unlink(
-    path.resolve(__dirname, './data', `Base_OP_${year}_L${observatoire}.csv`),
+    path.resolve(import.meta.dirname, './data', `Base_OP_${year}_L${observatoire}.csv`),
   )
 }
 

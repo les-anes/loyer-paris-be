@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest'
 import { Request } from 'express'
 import { IpService } from '@services/helpers/ip'
 import { virtualConsole } from '@services/helpers/jsdome'
@@ -6,11 +7,11 @@ import { Vega } from '@services/helpers/vega'
 
 describe('PrettyLog', () => {
   const originalEnv = process.env.CURRENT_ENV
-  let logSpy: jest.SpyInstance
+  let logSpy: MockInstance
 
   beforeEach(() => {
     delete process.env.CURRENT_ENV
-    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -95,7 +96,7 @@ describe('IpService', () => {
 
 describe('virtualConsole', () => {
   it('laisse passer les erreurs jsdom sauf celles de feuille de style', () => {
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const vc = virtualConsole()
 
     vc.emit('jsdomError', { message: 'Could not parse CSS stylesheet' })

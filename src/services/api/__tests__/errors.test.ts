@@ -9,7 +9,7 @@ import { PrettyLog } from '@services/helpers/pretty-log'
 import { closeDbConnections } from '@test-utils/website-test-harness'
 
 afterAll(closeDbConnections)
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 const apiError = (over: object = {}) => ({
   error: ERROR_CODE.Minimal,
@@ -52,7 +52,7 @@ describe('ApiErrorsService — code HTTP', () => {
 
 describe('ApiErrorsService — journal', () => {
   it('écrit un filtre non concluant en rouge', () => {
-    const log = jest.spyOn(PrettyLog, 'call')
+    const log = vi.spyOn(PrettyLog, 'call')
 
     service({ error: ERROR_CODE.Filter, msg: 'aucun quartier trouvé' }).logger()
 
@@ -68,7 +68,7 @@ describe('ApiErrorsService — journal', () => {
     ERROR_CODE.Price,
     ERROR_CODE.Surface,
   ])('écrit %s en jaune (annonce fautive)', (error) => {
-    const log = jest.spyOn(PrettyLog, 'call')
+    const log = vi.spyOn(PrettyLog, 'call')
 
     service({ error, msg: 'un message' }).logger()
 
@@ -76,7 +76,7 @@ describe('ApiErrorsService — journal', () => {
   })
 
   it('préfixe une panne inconnue de [ERROR 500] et joint la pile', () => {
-    const log = jest.spyOn(PrettyLog, 'call')
+    const log = vi.spyOn(PrettyLog, 'call')
 
     service({ error: 'pas-un-code', stack: 'at truc' }).logger()
 
@@ -84,7 +84,7 @@ describe('ApiErrorsService — journal', () => {
   })
 
   it('joint une pile absente sans planter', () => {
-    const log = jest.spyOn(PrettyLog, 'call')
+    const log = vi.spyOn(PrettyLog, 'call')
 
     service({ error: ERROR_CODE.ApiAdresseError }).logger()
 
@@ -94,7 +94,7 @@ describe('ApiErrorsService — journal', () => {
 
 describe('ApiErrorsService — alerte Slack', () => {
   const sendMessage = () =>
-    jest.spyOn(Slack.prototype, 'sendMessage').mockResolvedValue(undefined)
+    vi.spyOn(Slack.prototype, 'sendMessage').mockResolvedValue(undefined)
 
   it('prévient #bad-location en nommant le site', async () => {
     const send = sendMessage()
@@ -179,7 +179,7 @@ describe('ApiErrorsService — alerte Slack', () => {
 
 describe('ApiErrorsService — annonce incomplète', () => {
   const saveRent = () =>
-    jest
+    vi
       .spyOn(IncompleteRent.prototype, 'save')
       .mockResolvedValue(undefined as never)
 
@@ -192,7 +192,7 @@ describe('ApiErrorsService — annonce incomplète', () => {
 
   let saved: Record<string, unknown>
   const captureSaved = () =>
-    jest
+    vi
       .spyOn(IncompleteRent.prototype, 'save')
       .mockImplementation(async function (this: never) {
         saved = (
@@ -252,7 +252,7 @@ describe('ApiErrorsService — annonce incomplète', () => {
   })
 
   it('annonce l’enregistrement', async () => {
-    const log = jest.spyOn(PrettyLog, 'call')
+    const log = vi.spyOn(PrettyLog, 'call')
     saveRent()
 
     await new ApiErrorsService({
@@ -266,8 +266,8 @@ describe('ApiErrorsService — annonce incomplète', () => {
   })
 
   it('tolère un doublon sans bruit', async () => {
-    const log = jest.spyOn(PrettyLog, 'call')
-    jest
+    const log = vi.spyOn(PrettyLog, 'call')
+    vi
       .spyOn(IncompleteRent.prototype, 'save')
       .mockRejectedValue({ code: 11000 })
 
@@ -282,11 +282,11 @@ describe('ApiErrorsService — annonce incomplète', () => {
   })
 
   it('journalise les autres pannes d’enregistrement', async () => {
-    const consoleError = jest
+    const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {})
     const error = new Error('mongo down')
-    jest.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue(error)
+    vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue(error)
 
     await new ApiErrorsService({
       error: ERROR_CODE.BadLocation,
@@ -299,8 +299,8 @@ describe('ApiErrorsService — annonce incomplète', () => {
   })
 
   it('ne fait pas échouer l’appelant sur une panne d’enregistrement', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
-    jest
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi
       .spyOn(IncompleteRent.prototype, 'save')
       .mockRejectedValue(new Error('mongo down'))
 

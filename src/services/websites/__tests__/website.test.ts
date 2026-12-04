@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import { IncompleteRent } from '@db/db'
 import { Ad, CleanAd, FilteredResult } from '@interfaces/ad'
 import { Body } from '@interfaces/scrap-mapping'
@@ -15,12 +16,12 @@ import {
   mockExpressResponse,
 } from '@test-utils/website-test-harness'
 
-jest.mock('@services/extraction/extract-ad')
+vi.mock('@services/extraction/extract-ad')
 
-const mockExtractAd = extractAd as jest.Mock
+const mockExtractAd = extractAd as Mock
 
 afterAll(closeDbConnections)
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 // `mockExtractAd` est un état de module : sans remise à zéro, la panne d'un
 // test fuit dans le suivant.
 beforeEach(() => {
@@ -79,7 +80,7 @@ class WebsiteProbe extends Website {
   website: WebsiteType = 'orpi'
 }
 
-type ResponseProbe = { json: jest.Mock; status: jest.Mock }
+type ResponseProbe = { json: Mock; status: Mock }
 
 const response = () => mockExpressResponse() as unknown as ResponseProbe
 
@@ -103,24 +104,24 @@ const withPipeline = ({
   filteredResult = fakeFilteredResult() as FilteredResult | null,
 } = {}) => {
   const order: string[] = []
-  const findCity = jest
+  const findCity = vi
     .spyOn(CityFilter.prototype, 'findCity')
     .mockReturnValue(city)
-  const digInAd = jest
+  const digInAd = vi
     .spyOn(DigService.prototype, 'digInAd')
     .mockResolvedValue(cleanAd)
-  const find = jest.fn().mockResolvedValue(filteredResult)
-  const currentEncadrementFilter = jest
+  const find = vi.fn().mockResolvedValue(filteredResult)
+  const currentEncadrementFilter = vi
     .spyOn(FilterFactory.prototype, 'currentEncadrementFilter')
     .mockReturnValue({ find } as never)
   const saved: SaveRentService[] = []
-  const save = jest
+  const save = vi
     .spyOn(SaveRentService.prototype, 'save')
     .mockImplementation(async function (this: SaveRentService) {
       order.push('save')
       saved.push(this)
     })
-  const serialize = jest
+  const serialize = vi
     .spyOn(SerializerService.prototype, 'serialize')
     .mockImplementation(() => {
       order.push('serialize')
@@ -140,7 +141,7 @@ const withPipeline = ({
 }
 
 describe('Website.digData — chemin nominal', () => {
-  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}))
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
 
   it('rend le logement sérialisé', async () => {
     withPipeline()
@@ -300,7 +301,7 @@ describe('Website.digData — chemin nominal', () => {
 })
 
 describe('Website.digData — refus', () => {
-  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}))
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
 
   it('refuse une colocation', async () => {
     withPipeline({ cleanAd: fakeCleanAd({ colocation: true }) })
@@ -364,7 +365,7 @@ describe('Website.digData — refus', () => {
 
   it('laisse la ville nulle quand la reconnaissance a échoué', async () => {
     withPipeline()
-    jest.spyOn(CityFilter.prototype, 'findCity').mockImplementation(() => {
+    vi.spyOn(CityFilter.prototype, 'findCity').mockImplementation(() => {
       throw { error: ERROR_CODE.Address, msg: 'city not found' }
     })
 
@@ -376,7 +377,7 @@ describe('Website.digData — refus', () => {
 })
 
 describe('Website.analyse', () => {
-  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}))
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
 
   it('répond avec le logement sérialisé', async () => {
     withPipeline()
@@ -413,7 +414,7 @@ describe('Website.analyse', () => {
   })
 
   it('enregistre l’annonce incomplète avant de répondre', async () => {
-    const saveIncomplete = jest.spyOn(IncompleteRent.prototype, 'save')
+    const saveIncomplete = vi.spyOn(IncompleteRent.prototype, 'save')
     withPipeline({ cleanAd: fakeCleanAd({ colocation: true }) })
 
     await withBody().analyse()
@@ -462,7 +463,7 @@ describe('Website.analyse', () => {
 // n'ajoute jamais ce contexte. saveIncompleteRent() exige `isIncompleteAd` ET
 // `incompleteAd` : une casse de mapping ne laisse donc aucune trace.
 describe('[constat] Website — la casse de mapping ne laisse pas de trace', () => {
-  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}))
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
 
   it('laisse filer l’erreur de mapping sans contexte', async () => {
     mockExtractAd.mockRejectedValue({
@@ -480,7 +481,7 @@ describe('[constat] Website — la casse de mapping ne laisse pas de trace', () 
   })
 
   it('n’enregistre aucune annonce incomplète', async () => {
-    const saveIncomplete = jest.spyOn(IncompleteRent.prototype, 'save')
+    const saveIncomplete = vi.spyOn(IncompleteRent.prototype, 'save')
     mockExtractAd.mockRejectedValue({
       error: ERROR_CODE.Minimal,
       msg: 'no more data',

@@ -4,8 +4,8 @@ import {
   selectHighestExceedingAd,
 } from '../name-and-shame-story'
 
-jest.mock('@services/db/queries/get-shameful-ads', () => ({
-  getShamefulAdsData: jest.fn(),
+vi.mock('@services/db/queries/get-shameful-ads', () => ({
+  getShamefulAdsData: vi.fn(),
 }))
 
 describe('selectHighestExceedingAd', () => {
@@ -75,8 +75,8 @@ describe('selectHighestExceedingAd', () => {
   })
 
   it('does not publish when none of the seven territories has an eligible ad', async () => {
-    jest.mocked(getShamefulAdsData).mockResolvedValue([])
-    const fetch = jest.spyOn(global, 'fetch')
+    vi.mocked(getShamefulAdsData).mockResolvedValue([])
+    const fetch = vi.spyOn(global, 'fetch')
 
     await new NameAndShameStory().call()
 
@@ -91,7 +91,7 @@ describe('selectHighestExceedingAd', () => {
     const pendingQueries = new Promise<[]>((resolve) => {
       finishQueries = resolve
     })
-    jest.mocked(getShamefulAdsData).mockReturnValue(pendingQueries)
+    vi.mocked(getShamefulAdsData).mockReturnValue(pendingQueries)
 
     const firstRun = new NameAndShameStory().call()
     await expect(new NameAndShameStory().call()).rejects.toThrow(

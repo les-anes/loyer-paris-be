@@ -2,13 +2,18 @@
   "compilerOptions": {
     "target": "ES2022",
     "downlevelIteration": true,
-    "module": "commonjs",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node", "vitest/globals"],
     "experimentalDecorators": true,
     "lib": ["es2022", "dom", "dom.iterable"],
     "baseUrl": "./src",
 
     "paths": {
       "@api/*": ["api/*"],
+      "@core/*": ["core/*"],
       "@cronjobs/*": ["cronjobs/*"],
       "@db/*": ["db/*"],
       "@interfaces/*": ["interfaces/*"],
@@ -18,7 +23,6 @@
     },
 
     "allowJs": true,
-    "outDir": "./build",
     "strict": false,
     "noImplicitAny": false,
     "esModuleInterop": true,

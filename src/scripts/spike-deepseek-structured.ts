@@ -96,7 +96,7 @@ function listFixtures(): {
   payloadPath: string
   expectedPath?: string
 }[] {
-  const root = path.resolve(__dirname, '..', 'services', 'websites')
+  const root = path.resolve(import.meta.dirname, '..', 'services', 'websites')
   const out: { site: string; payloadPath: string; expectedPath?: string }[] = []
   for (const site of fs.readdirSync(root)) {
     const testDir = path.join(root, site, '__tests__')
@@ -331,7 +331,7 @@ async function main() {
   }
 
   const outPath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     '..',
     '..',
     '.docket',

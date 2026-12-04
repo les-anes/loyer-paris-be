@@ -173,10 +173,11 @@ describe('city-selectors — config statique des villes', () => {
             file: 'encadrements_test.json',
           },
         ]
-        const config = jest.replaceProperty(CITIES, 'lyon', {
-          ...CITIES.lyon,
+        const original = CITIES.lyon
+        ;(CITIES as Record<string, unknown>).lyon = {
+          ...original,
           rentControlPeriods: configuredPeriods,
-        })
+        }
 
         try {
           const periods = rentControlPeriods('lyon')
@@ -184,7 +185,7 @@ describe('city-selectors — config statique des villes', () => {
           expect(periods).toEqual(configuredPeriods)
           expect(periods.at(-1).end).toBe(end)
         } finally {
-          config.restore()
+          (CITIES as Record<string, unknown>).lyon = original
         }
       },
     )
