@@ -215,6 +215,12 @@ export abstract class FilterParent {
 
     // On échoue bruyamment — un arrêté absent ou illisible doit se voir — mais
     // en nommant le fichier fautif, sinon l'erreur est un SyntaxError anonyme.
-    return Effect.runSync(Cache.get(rangeRentsCache, jsonPath))
+    // L'échec n'est PAS caché (invalide) : comme l'ancien @Memoize, un throw
+    // n'est pas mémoisé, le prochain appel relit le fichier.
+    return Effect.runSync(
+      Effect.tapError(Cache.get(rangeRentsCache, jsonPath), () =>
+        Cache.invalidate(rangeRentsCache, jsonPath),
+      ),
+    )
   }
 }

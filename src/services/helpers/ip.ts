@@ -1,7 +1,7 @@
 import { Request } from 'express'
 import { Cache, Duration, Effect } from 'effect'
 
-// Remplace node-cache : mêmes réglages (TTL 600 s, clés illimitées).
+// Remplace node-cache : TTL 600 s comme avant (stdTTL), capacité 100 000 IP.
 const ipCache = Effect.runSync(
   Cache.make<string, boolean>({
     capacity: 100_000,
