@@ -1,5 +1,5 @@
 import { createHash } from 'crypto'
-import { Context, Effect, Layer, Schedule, Schema } from 'effect'
+import { Context, Duration, Effect, Layer, Schedule, Schema } from 'effect'
 import { JSDOM } from 'jsdom'
 import type { Ad } from '@interfaces/ad'
 import { ERROR_CODE } from '@services/api/errors'
@@ -12,10 +12,10 @@ import { Slack } from '@messenger/slack'
 /**
  * LPB-11 — extractAd devient un service Effect `Extractor` (Layer) :
  * l'appel au modèle est derrière le service, l'erreur est typée
- * (`ExtractionFailed`), et le retry est un `Schedule` borné appliqué
- * UNIQUEMENT à l'appel au modèle (idempotent : extraction read-only +
- * cache LRU, aucune persistance ; les guardrails Slack restent hors de
- * la région retentée).
+ * (`ExtractionFailed`), et le retry est un `Schedule` borné avec backoff
+ * appliqué UNIQUEMENT à l'appel brut au modèle (idempotent : extraction
+ * read-only + cache LRU, aucune persistance ; les guardrails Slack et le
+ * décodage schéma restent hors de la région retentée).
  *
  * LPB-2 — couture d'extraction LLM.
  *
@@ -32,6 +32,8 @@ export class ExtractionFailed extends Schema.TaggedError<ExtractionFailed>()(
   {
     code: Schema.String,
     msg: Schema.String,
+    /** false = échec déterministe (ex: clé API manquante) : jamais retenté. */
+    retryable: Schema.Boolean,
   },
 ) {}
 
@@ -62,13 +64,13 @@ export const ExtractedAd = Schema.Struct({
       description: "Description complete de l'annonce",
     }),
   ),
-  price: Schema.NullOr(Schema.Number).pipe(
+  price: Schema.NullOr(Schema.Finite).pipe(
     Schema.annotate({
       description:
         'Prix mensuel affiche en euros, tel quel (charges comprises ou non selon hasCharges)',
     }),
   ),
-  charges: Schema.NullOr(Schema.Number).pipe(
+  charges: Schema.NullOr(Schema.Finite).pipe(
     Schema.annotate({
       description: 'Montant des charges en euros, null si non precise',
     }),
@@ -78,12 +80,12 @@ export const ExtractedAd = Schema.Struct({
       description: 'true si les charges sont comprises dans le prix affiche',
     }),
   ),
-  rooms: Schema.NullOr(Schema.Number).pipe(
+  rooms: Schema.NullOr(Schema.Finite).pipe(
     Schema.annotate({
       description: 'Nombre de pieces',
     }),
   ),
-  surface: Schema.NullOr(Schema.Number).pipe(
+  surface: Schema.NullOr(Schema.Finite).pipe(
     Schema.annotate({
       description: 'Surface en m2',
     }),
@@ -103,7 +105,7 @@ export const ExtractedAd = Schema.Struct({
       description: 'Type d annonceur, ex: "Particulier", "Agence"',
     }),
   ),
-  yearBuilt: Schema.NullOr(Schema.Number).pipe(
+  yearBuilt: Schema.NullOr(Schema.Finite).pipe(
     Schema.annotate({
       description: 'Annee de construction du batiment',
     }),
@@ -138,7 +140,10 @@ export type ExtractedAd = Schema.Schema.Type<typeof ExtractedAd>
  * json_schema natif (`structuredOutput.jsonSchema: false`) : il injecte le
  * schéma JSON dans le prompt, donc le convertisseur `~standard.jsonSchema`
  * fourni par `Schema.toStandardJSONSchemaV1` est requis. Zod est donc
- * remplacé par Effect Schema sans perte.
+ * remplacé par Effect Schema sans perte. Les champs numériques utilisent
+ * `Schema.Finite` (et non `Schema.Number`) : le JSON Schema émis est
+ * `anyOf [number, null]`, alors que `Schema.Number` y ajouterait les
+ * chaînes "Infinity"/"-Infinity"/"NaN" que le validateur rejette ensuite.
  */
 const ExtractedAdStandard = Schema.toStandardJSONSchemaV1(
   Schema.toStandardSchemaV1(ExtractedAd),
@@ -288,11 +293,17 @@ const providerOptions = {
 // dynamiquement, leur chargement ne casse pas les suites de tests qui
 // importent ce module transitivement (via Website) sans l'appeler.
 async function getModel() {
+  const apiKey = process.env.DEEPSEEK_API_KEY
+  if (!apiKey) {
+    // Fail-fast déterministe : jamais retenté (retryable: false).
+    throw new ExtractionFailed({
+      code: ERROR_CODE.Other,
+      msg: 'extractAd: DEEPSEEK_API_KEY manquante',
+      retryable: false,
+    })
+  }
   const { createDeepSeek } = await import('@ai-sdk/deepseek')
-  // La clé est lue par le SDK (env DEEPSEEK_API_KEY) : sans clé, loadApiKey
-  // lève LoadAPIKeyError, ramenée à ExtractionFailed par l'appelant. Aucun
-  // env requis quand le provider est mocké (tests hermétiques).
-  return createDeepSeek({ apiKey: process.env.DEEPSEEK_API_KEY })(MODEL_ID)
+  return createDeepSeek({ apiKey })(MODEL_ID)
 }
 
 /**
@@ -395,29 +406,37 @@ async function callModelRaw(
   }
 }
 
-/** Appel au modèle en Effect : objet brut décodé par le schéma Effect. */
-const callModel = (
+/** Appel au modèle en Effect (objet brut) : région retentée par extractEffect. */
+const callModelRawEffect = (
   reduced: string,
   platform: WebsiteType,
-): Effect.Effect<ExtractedAd, ExtractionFailed> =>
+): Effect.Effect<unknown, ExtractionFailed> =>
   Effect.tryPromise({
     try: () => callModelRaw(reduced, platform),
     catch: (err) =>
-      new ExtractionFailed({
-        code: ERROR_CODE.Other,
-        msg: `extractAd: échec du modèle pour ${platform}: ${(err as Error)?.message ?? err}`,
-      }),
-  }).pipe(
-    Effect.flatMap((raw) =>
-      Schema.decodeUnknownEffect(ExtractedAd)(raw).pipe(
-        Effect.mapError(
-          (e) =>
-            new ExtractionFailed({
-              code: ERROR_CODE.Other,
-              msg: `extractAd: réponse du modèle non conforme au schéma pour ${platform}: ${e.message}`,
-            }),
-        ),
-      ),
+      // Une ExtractionFailed déjà typée (ex: clé API manquante) passe telle quelle.
+      err instanceof ExtractionFailed
+        ? err
+        : new ExtractionFailed({
+            code: ERROR_CODE.Other,
+            msg: `extractAd: échec du modèle pour ${platform}: ${(err as Error)?.message ?? err}`,
+            retryable: true,
+          }),
+  })
+
+/** Décodage schéma de la réponse du modèle — HORS région retentée (F2). */
+const decodeExtracted = (
+  raw: unknown,
+  platform: WebsiteType,
+): Effect.Effect<ExtractedAd, ExtractionFailed> =>
+  Schema.decodeUnknownEffect(ExtractedAd)(raw).pipe(
+    Effect.mapError(
+      (e) =>
+        new ExtractionFailed({
+          code: ERROR_CODE.Other,
+          msg: `extractAd: réponse du modèle non conforme au schéma pour ${platform}: ${e.message}`,
+          retryable: false,
+        }),
     ),
   )
 
@@ -445,6 +464,7 @@ const toAd = (
       return yield* new ExtractionFailed({
         code: ERROR_CODE.Minimal,
         msg: `extractAd: données minimales manquantes pour ${platform}`,
+        retryable: false,
       })
     }
 
@@ -456,6 +476,7 @@ const toAd = (
       return yield* new ExtractionFailed({
         code: ERROR_CODE.Price,
         msg: `extractAd: ${msg}`,
+        retryable: false,
       })
     }
     if (extracted.surface <= 0) {
@@ -464,6 +485,7 @@ const toAd = (
       return yield* new ExtractionFailed({
         code: ERROR_CODE.Surface,
         msg: `extractAd: ${msg}`,
+        retryable: false,
       })
     }
 
@@ -476,6 +498,7 @@ const toAd = (
       return yield* new ExtractionFailed({
         code: ERROR_CODE.Price,
         msg: `extractAd: ${msg}`,
+        retryable: false,
       })
     }
     if (surface < SURFACE_MIN || surface > SURFACE_MAX) {
@@ -484,6 +507,7 @@ const toAd = (
       return yield* new ExtractionFailed({
         code: ERROR_CODE.Surface,
         msg: `extractAd: ${msg}`,
+        retryable: false,
       })
     }
 
@@ -536,14 +560,25 @@ function extractEffect(
     const cached = extractCache.get(key)
     if (cached !== undefined) return cached
 
-    const extracted = yield* callModel(reduced, platform).pipe(
-      // Retry borné (2 retries, 3 tentatives max) UNIQUEMENT sur l'appel au
-      // modèle : l'extraction est idempotente (lecture seule, résultat mis
-      // en cache LRU, aucune persistance ni notification). Les guardrails
-      // (toAd + Slack) sont hors de cette région : déterministes, jamais
-      // retentés.
-      Effect.retry(Schedule.recurs(2)),
+    // Retry borné UNIQUEMENT sur l'appel brut au modèle (idempotent :
+    // lecture seule, résultat mis en cache LRU, aucune persistance ni
+    // notification). 2 retries avec backoff exponentiel (1s, 2s) pour
+    // absorber un 429 ; les échecs déterministes (retryable: false — clé
+    // manquante, réponse non conforme au schéma) ne sont jamais retentés.
+    // Plafond de latence : 3 tentatives x 20s de timeout + 3s de backoff = 63s.
+    const raw = yield* callModelRawEffect(reduced, platform).pipe(
+      Effect.retry({
+        schedule: Schedule.recurs(2).pipe(
+          Schedule.modifyDelay(({ output }) =>
+            Effect.succeed(Duration.seconds(2 ** Number(output))),
+          ),
+        ),
+        until: (e) => !e.retryable,
+      }),
     )
+    // Le décodage schéma et les guardrails (toAd + Slack) sont hors de la
+    // région retentée : déterministes, jamais retentés.
+    const extracted = yield* decodeExtracted(raw, platform)
 
     // toAd échoue sur guardrail : l'Ad invalide n'est jamais retourné
     // (donc jamais persisté) ni mis en cache.
@@ -555,8 +590,8 @@ function extractEffect(
 
 /**
  * Service d'extraction LLM. `Extractor.live` embarque l'appel au modèle
- * (ai SDK + DeepSeek) ; les tests fournissent leur propre couche avec le
- * modèle mocké.
+ * (ai SDK + DeepSeek) ; les tests mockent le modèle (`vi.mock('ai')`,
+ * `vi.mock('@ai-sdk/deepseek')`) et run via `Extractor.live`.
  */
 export class Extractor extends Context.Service<
   Extractor,
@@ -571,20 +606,23 @@ export class Extractor extends Context.Service<
     Extractor,
     Extractor.of({ extract: extractEffect }),
   )
-  static layer = Extractor.live
 }
 
 /**
- * Pont legacy pour les appelants promise (Website.mapping) : run l'effet
- * avec la couche live et re-lève l'erreur typée sous la forme historique
- * `{ error, msg }` (reconnue par ApiErrorsService et core/errors.fromThrown).
+ * Pont legacy pour les appelants promise (Website.mapping) : passe par le
+ * service Extractor (couche live) et re-lève l'erreur typée sous la forme
+ * historique `{ error, msg }` (reconnue par ApiErrorsService et
+ * core/errors.fromThrown).
  */
 export const extractAd = (
   html: string,
   platform: WebsiteType,
 ): Promise<Ad | null> =>
   Effect.runPromise(
-    Effect.provide(extractEffect(html, platform), Extractor.live),
+    Effect.gen(function* () {
+      const extractor = yield* Extractor
+      return yield* extractor.extract(html, platform)
+    }).pipe(Effect.provide(Extractor.live)),
   ).then(
     (ad) => ad,
     (e: unknown) => {

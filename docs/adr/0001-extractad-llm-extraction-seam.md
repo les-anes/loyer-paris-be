@@ -6,7 +6,8 @@ Status: accepted
 
 `services/extraction/extract-ad.ts` expose un service Effect `Extractor`
 (Layer `Extractor.live`, erreur typée `ExtractionFailed`, retry borné
-`Schedule.recurs(2)` sur l'appel au modèle seul) ainsi qu'un pont promise
+`Schedule.recurs(2)` avec backoff 1s/2s sur l'appel brut au modèle seul,
+échecs déterministes exclus via `until`) ainsi qu'un pont promise
 `extractAd(html, platform)` pour les appelants historiques : HTML rendu ->
 `Ad` validé (ou `null` si page non locative), via un seul schéma Effect
 `ExtractedAd` qui remplace les interfaces `*Mapping` par site

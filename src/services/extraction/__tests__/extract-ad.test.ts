@@ -14,8 +14,7 @@ vi.mock('ai', () => ({
 }))
 
 // Package ESM-only : on ne construit jamais le vrai provider, le modèle est
-// mocké. Aucun env requis : la clé DEEPSEEK_API_KEY n'est lue que par le
-// vrai createDeepSeek, jamais par le mock.
+// mocké. La clé est stubée (vi.stubEnv) : aucun vrai env requis.
 vi.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: vi.fn(() => vi.fn()),
 }))
@@ -23,8 +22,13 @@ vi.mock('@ai-sdk/deepseek', () => ({
 const mockGenerateObject = generateObject as Mock
 const mockGenerateText = generateText as Mock
 
+beforeEach(() => {
+  vi.stubEnv('DEEPSEEK_API_KEY', 'test-dummy-key')
+})
+
 afterEach(() => {
   vi.clearAllMocks()
+  vi.unstubAllEnvs()
 })
 
 /** Run le service Extractor (couche live, modèle mocké) en promise. */
@@ -122,6 +126,28 @@ describe('Extractor.extract', () => {
     expect(typeof schema['~standard'].validate).toBe('function')
     // convertisseur JSON Schema requis par le endpoint chat de DeepSeek
     expect(typeof schema['~standard'].jsonSchema?.input).toBe('function')
+  })
+
+  it("n'annonce aucun champ numérique comme chaîne (Schema.Finite, pas Number)", async () => {
+    mockGenerateObject.mockResolvedValue({ object: extractedRental('finite') })
+
+    await runExtract(rentalHtml('finite'), 'leboncoin')
+
+    const schema = mockGenerateObject.mock.calls[0][0].schema as {
+      '~standard': {
+        jsonSchema: { input: (o: { target: string }) => any }
+      }
+    }
+    const jsonSchema = schema['~standard'].jsonSchema.input({
+      target: 'draft-07',
+    })
+    for (const field of ['price', 'charges', 'rooms', 'surface', 'yearBuilt']) {
+      const anyOf = jsonSchema.properties[field].anyOf
+      expect(anyOf).toEqual([{ type: 'number' }, { type: 'null' }])
+      // pas de chaîne "NaN"/"Infinity" annoncée puis rejetée par le validateur
+      expect(JSON.stringify(anyOf)).not.toContain('Infinity')
+      expect(JSON.stringify(anyOf)).not.toContain('NaN')
+    }
   })
 
   it('accepts a rental page with no visible id (the caller sets body.id)', async () => {
@@ -259,9 +285,40 @@ describe('Extractor.extract', () => {
       code: ERROR_CODE.Other,
       msg: expect.stringContaining('still down'),
     })
-    // 1 tentative + 2 retries du Schedule borné
+    // 1 tentative + 2 retries du Schedule borné (backoff exponentiel 1s, 2s)
     expect(mockGenerateObject).toHaveBeenCalledTimes(3)
     expect(mockGenerateText).toHaveBeenCalledTimes(3)
+  })
+
+  it('does NOT retry a schema-invalid answer (décodage hors région retentée)', async () => {
+    // isRental manquant : generateObject "réussit" mais le décodage échoue
+    const { isRental: _omit, ...noIsRental } = extractedRental('schema-ko')
+    mockGenerateObject.mockResolvedValue({ object: noIsRental })
+
+    await expect(
+      runExtract(rentalHtml('schema-ko'), 'foncia'),
+    ).rejects.toMatchObject({
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Other,
+      msg: expect.stringContaining('non conforme au schéma'),
+    })
+    expect(mockGenerateObject).toHaveBeenCalledTimes(1)
+    expect(mockGenerateText).not.toHaveBeenCalled()
+  })
+
+  it('does NOT retry a missing DEEPSEEK_API_KEY (échec déterministe)', async () => {
+    vi.stubEnv('DEEPSEEK_API_KEY', '')
+
+    await expect(
+      runExtract(rentalHtml('no-key'), 'foncia'),
+    ).rejects.toMatchObject({
+      _tag: 'ExtractionFailed',
+      code: ERROR_CODE.Other,
+      msg: 'extractAd: DEEPSEEK_API_KEY manquante',
+    })
+    // fail-fast dans getModel : aucun appel au modèle, aucune retentative
+    expect(mockGenerateObject).not.toHaveBeenCalled()
+    expect(mockGenerateText).not.toHaveBeenCalled()
   })
 
   it('succeeds on the last allowed retry (Schedule borné, appel idempotent)', async () => {
