@@ -30,6 +30,15 @@ npm test
 npm run dev
 ```
 
+## Sentry (v10+, natif OpenTelemetry)
+
+L'instrumentation Sentry vit dans `src/instrument.ts` et est **préchargée avant l'application** pour que `Sentry.init` s'exécute avant le chargement d'express/mongoose (indispensable au tracing des routes en v10+) :
+
+- dev : `npm run dev` → `tsx watch --import ./src/instrument.ts …`
+- prod : `npm run start` → `node --import ./build/instrument.js …` (`build/instrument.js` est une entrée tsdown séparée)
+
+Ne pas réimporter `./instrument` depuis `src/index.ts` : dans le bundle ESM, tous les imports sont évalués avant le corps du module, l'init arriverait trop tard. Variables d'environnement : `SENTRY_DSN`, `CURRENT_ENV` (`prod` → environnement Sentry `production`). En cas d'erreur 5xx, le lien Sentry publié sur Slack provient de `Sentry.lastEventId()` (lu dans le gestionnaire d'erreur d'`index.ts`).
+
 Lint et formatage : `oxlint` / `oxfmt` (voir `.oxlintrc.json` et `.oxfmtrc.json`) — `npm run lint:fix` et `npm run format` pour corriger.
 
 ## Known gaps

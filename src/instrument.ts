@@ -1,5 +1,7 @@
-// Fichier d'instrumentation Sentry : DOIT être importé en premier (avant
-// express et tout autre module à tracer) depuis src/index.ts.
+// Fichier d'instrumentation Sentry : préchargé via `--import` avant
+// l'application (voir scripts dev/prod dans package.json) pour que
+// Sentry.init s'exécute AVANT le chargement d'express/mongoose — dans un
+// bundle ESM, les imports sont évalués avant toute initialisation en ligne.
 // Depuis @sentry/node v8 (API v10+ native OpenTelemetry), les intégrations
 // HTTP et Express sont activées par défaut ; plus besoin de
 // Sentry.Integrations.* ni de Sentry.Handlers.*.

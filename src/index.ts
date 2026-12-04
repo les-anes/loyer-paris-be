@@ -1,5 +1,7 @@
-// Instrumentation Sentry : import premier obligatoire (init avant express).
-import './instrument'
+// Sentry est initialisé dans src/instrument.ts, préchargé via --import
+// (voir scripts dev/prod) : dans le bundle ESM, tout import statique
+// (express, mongoose…) est évalué avant le corps du module, donc un
+// `import './instrument'` ici arriverait trop tard.
 import { CronJobsService } from '@cronjobs/cronjobs'
 import * as Sentry from '@sentry/node'
 import cors from 'cors'
@@ -92,18 +94,21 @@ if (process.env.CURRENT_ENV === 'prod') {
   new CronJobsService().watch()
 }
 
-// Capture les erreurs Express vers Sentry (pose aussi res.sentry, lu ci-dessous).
-// Doit être appelé après toutes les routes, avant le gestionnaire d'erreur maison.
+// Capture les erreurs Express vers Sentry. Doit être appelé après toutes les
+// routes, avant le gestionnaire d'erreur maison. Depuis v10+, quand
+// l'intégration express est active, elle capture l'erreur elle-même et le
+// gestionnaire déprécié ne pose PAS res.sentry : on lit donc l'ID de l'événement
+// via Sentry.lastEventId().
 Sentry.setupExpressErrorHandler(app)
 
 app.use(function onError(
   err: ApiError | Error,
   req: Request,
-  res: Response & { sentry: string },
+  res: Response,
   next: NextFunction,
 ) {
   const apiError = new ApiErrorsService(err as ApiError)
-  apiError.sendSlackErrorMessage(res.sentry)
+  apiError.sendSlackErrorMessage(Sentry.lastEventId())
 
   const status = apiError.status
   if (status >= 500) {

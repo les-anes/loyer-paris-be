@@ -1,7 +1,9 @@
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // instrument.ts en entrée séparée : préchargée via `node --import` (prod)
+  // pour que Sentry.init s'exécute AVANT le chargement d'express/mongoose.
+  entry: ['src/index.ts', 'src/instrument.ts'],
   format: 'esm',
   platform: 'node',
   target: 'node24',
