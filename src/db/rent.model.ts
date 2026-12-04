@@ -1,37 +1,44 @@
-import mongoose from 'mongoose'
-const Schema = mongoose.Schema
+import { Schema } from 'effect'
+import { ObjectId, type IndexDescription } from 'mongodb'
 
-const schema = new Schema({
-  id: { type: String, required: true },
-  website: { type: String, required: true },
-  isLegal: { type: Boolean, required: true },
-  maxPrice: { type: Number, required: true },
-  district: { type: String, required: true },
-  price: { type: Number, required: true },
-  priceExcludingCharges: { type: Number, required: true },
-  surface: { type: Number, required: true },
-  city: { type: String, required: true },
-  mainCity: { type: String, required: true },
-  url: { type: String, required: false },
-  address: { type: String, required: false },
-  postalCode: { type: String, required: false },
-  longitude: { type: String, required: false },
-  latitude: { type: String, required: false },
-  hasFurniture: { type: Boolean, required: false },
-  isHouse: { type: Boolean, required: false },
-  roomCount: { type: Number, required: false },
-  yearBuilt: { type: [Number], required: false, default: undefined },
-  renter: { type: String, required: false },
-  createdAt: { type: Date, default: Date.now },
-  stations: { type: [String], required: false, default: undefined },
-  dpe: { type: String, required: false },
-  isFake: { type: Boolean, required: false },
-  lastSeen: { type: Date, default: Date.now },
-  rentComplement: { type: Number, required: false },
+/**
+ * Document de la collection `rents`, décodé via Effect Schema.
+ * Les champs `required` du schéma mongoose restent requis ici.
+ */
+export const RentDocument = Schema.Struct({
+  _id: Schema.instanceOf(ObjectId),
+  id: Schema.String,
+  website: Schema.String,
+  isLegal: Schema.Boolean,
+  maxPrice: Schema.Number,
+  district: Schema.String,
+  price: Schema.Number,
+  priceExcludingCharges: Schema.Number,
+  surface: Schema.Number,
+  city: Schema.String,
+  mainCity: Schema.String,
+  url: Schema.optional(Schema.String),
+  address: Schema.optional(Schema.String),
+  postalCode: Schema.optional(Schema.String),
+  longitude: Schema.optional(Schema.String),
+  latitude: Schema.optional(Schema.String),
+  hasFurniture: Schema.optional(Schema.Boolean),
+  isHouse: Schema.optional(Schema.Boolean),
+  roomCount: Schema.optional(Schema.Number),
+  yearBuilt: Schema.optional(
+    Schema.Array(Schema.Union([Schema.Number, Schema.Null])),
+  ),
+  renter: Schema.optional(Schema.String),
+  createdAt: Schema.Date,
+  stations: Schema.optional(Schema.Array(Schema.String)),
+  dpe: Schema.optional(Schema.String),
+  isFake: Schema.optional(Schema.Boolean),
+  lastSeen: Schema.Date,
+  rentComplement: Schema.optional(Schema.Number),
 })
+export type RentDocument = Schema.Schema.Type<typeof RentDocument>
 
-schema.index({ id: 1, website: 1, priceExcludingCharges: 1 }, { unique: true })
-
-schema.set('toJSON', { virtuals: true })
-
-export default schema
+/** Index unique historique : id + website + priceExcludingCharges. */
+export const rentIndexes: IndexDescription[] = [
+  { key: { id: 1, website: 1, priceExcludingCharges: 1 }, unique: true },
+]

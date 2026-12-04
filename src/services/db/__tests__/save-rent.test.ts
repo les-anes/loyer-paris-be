@@ -25,12 +25,8 @@ const savedInfo = (over: object = {}) => ({
 
 let saved: Record<string, unknown>
 const captureSaved = () =>
-  vi.spyOn(Rent.prototype, 'save').mockImplementation(async function (
-    this: never,
-  ) {
-    saved = (
-      this as unknown as { toObject: () => Record<string, unknown> }
-    ).toObject()
+  vi.spyOn(Rent, 'insertOne').mockImplementation(async (doc) => {
+    saved = doc as Record<string, unknown>
   })
 
 const save = (over: object = {}) =>
@@ -57,7 +53,7 @@ describe('SaveRentService — champs toujours écrits', () => {
 
   it('annonce l’enregistrement avant de le tenter', async () => {
     const log = vi.spyOn(PrettyLog, 'call')
-    vi.spyOn(Rent.prototype, 'save').mockResolvedValue(undefined as never)
+    vi.spyOn(Rent, 'insertOne').mockResolvedValue(undefined as never)
 
     await save()
 
@@ -180,7 +176,7 @@ describe('SaveRentService — pannes d’enregistrement', () => {
     const updateOne = vi
       .spyOn(Rent, 'updateOne')
       .mockResolvedValue(undefined as never)
-    vi.spyOn(Rent.prototype, 'save').mockRejectedValue({
+    vi.spyOn(Rent, 'insertOne').mockRejectedValue({
       code: 11000,
       keyValue: { id: '42', website: 'orpi', priceExcludingCharges: 880 },
     })
@@ -197,7 +193,7 @@ describe('SaveRentService — pannes d’enregistrement', () => {
   it('journalise les autres pannes sans les avaler', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const error = new Error('mongo down')
-    vi.spyOn(Rent.prototype, 'save').mockRejectedValue(error)
+    vi.spyOn(Rent, 'insertOne').mockRejectedValue(error)
 
     await expect(save()).resolves.toBeUndefined()
 

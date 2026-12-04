@@ -1,3 +1,5 @@
+import { Schema } from 'effect'
+import { ObjectId, type IndexDescription } from 'mongodb'
 import { EstEnsembleDistrictItemProperties } from '@interfaces/est-ensemble'
 import { ParisDistrictItemProperties } from '@interfaces/paris'
 import { PlaineCommuneDistrictItemProperties } from '@interfaces/plaine-commune'
@@ -6,7 +8,6 @@ import {
   DISPLAY_CITY_FIELD,
   DISPLAY_MAIN_CITY_FIELD,
 } from '@services/districts/districts-list'
-import { HydratedDocument, Schema } from 'mongoose'
 
 export interface ZoneProperties {
   city: string
@@ -32,7 +33,10 @@ export interface Zone {
     | ParisDistrictItemProperties
 }
 
-export type ZoneDocument = HydratedDocument<Zone>
+/** Document GeoJSON d'une collection de zones (ex-HydratedDocument). */
+export interface ZoneDocument extends Zone {
+  _id?: ObjectId
+}
 
 export interface ZoneDocumentSerialized extends ZoneDocument {
   properties: (
@@ -48,14 +52,15 @@ export interface ZoneDocumentSerialized extends ZoneDocument {
   }
 }
 
-const schema = new Schema({
-  type: { type: String, required: true },
-  geometry: { type: Object, required: true },
-  properties: { type: Object, required: true },
+/** Décodage Effect Schema d'une ligne de collection de zones. */
+export const ZoneRow = Schema.Struct({
+  _id: Schema.instanceOf(ObjectId),
+  type: Schema.String,
+  geometry: Schema.Unknown,
+  properties: Schema.Record(Schema.String, Schema.Unknown),
 })
+export type ZoneRow = Schema.Schema.Type<typeof ZoneRow>
 
-schema.index({ geometry: '2dsphere' })
-
-schema.set('toJSON', { virtuals: true })
-
-export default schema
+export const zoneIndexes: IndexDescription[] = [
+  { key: { geometry: '2dsphere' } },
+]

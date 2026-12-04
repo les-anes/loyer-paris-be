@@ -414,7 +414,7 @@ describe('Website.analyse', () => {
   })
 
   it('enregistre l’annonce incomplète avant de répondre', async () => {
-    const saveIncomplete = vi.spyOn(IncompleteRent.prototype, 'save')
+    const saveIncomplete = vi.spyOn(IncompleteRent, 'insertOne')
     withPipeline({ cleanAd: fakeCleanAd({ colocation: true }) })
 
     await withBody().analyse()
@@ -481,7 +481,7 @@ describe('[constat] Website — la casse de mapping ne laisse pas de trace', () 
   })
 
   it('n’enregistre aucune annonce incomplète', async () => {
-    const saveIncomplete = vi.spyOn(IncompleteRent.prototype, 'save')
+    const saveIncomplete = vi.spyOn(IncompleteRent, 'insertOne')
     mockExtractAd.mockRejectedValue({
       error: ERROR_CODE.Minimal,
       msg: 'no more data',

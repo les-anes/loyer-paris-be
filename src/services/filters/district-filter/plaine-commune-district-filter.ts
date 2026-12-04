@@ -32,9 +32,9 @@ export class PlaineCommuneDistrictFilter extends DistrictFilterParent {
       filter['properties.NOM_COM'] = { $regex: this.city, $options: 'i' }
     }
 
-    const districts = await this.GeojsonCollection.find(filter).lean<Zone[]>()
+    const districts = await this.GeojsonCollection.find(filter)
 
-    return districts?.length ? districts : []
+    return districts?.length ? (districts as Zone[]) : []
   }
 
   protected async getDistrictsFromPostalCode(): Promise<Zone[]> {
@@ -42,8 +42,8 @@ export class PlaineCommuneDistrictFilter extends DistrictFilterParent {
 
     const districts = await this.GeojsonCollection.find({
       'properties.CODE_POST': +this.postalCode,
-    }).lean<Zone[]>()
-    return districts?.length ? districts : []
+    })
+    return districts?.length ? (districts as Zone[]) : []
   }
 
   protected async getDistrictsFromCity(): Promise<Zone[]> {
@@ -51,8 +51,8 @@ export class PlaineCommuneDistrictFilter extends DistrictFilterParent {
 
     const districts = await this.GeojsonCollection.find({
       'properties.NOM_COM': { $regex: this.city, $options: 'i' },
-    }).lean<Zone[]>()
+    })
 
-    return districts?.length ? districts : []
+    return districts?.length ? (districts as Zone[]) : []
   }
 }

@@ -179,9 +179,7 @@ describe('ApiErrorsService — alerte Slack', () => {
 
 describe('ApiErrorsService — annonce incomplète', () => {
   const saveRent = () =>
-    vi
-      .spyOn(IncompleteRent.prototype, 'save')
-      .mockResolvedValue(undefined as never)
+    vi.spyOn(IncompleteRent, 'insertOne').mockResolvedValue(undefined as never)
 
   const incompleteAd = (over: object = {}) => ({
     id: '42',
@@ -192,13 +190,9 @@ describe('ApiErrorsService — annonce incomplète', () => {
 
   let saved: Record<string, unknown>
   const captureSaved = () =>
-    vi
-      .spyOn(IncompleteRent.prototype, 'save')
-      .mockImplementation(async function (this: never) {
-        saved = (
-          this as unknown as { toObject: () => Record<string, unknown> }
-        ).toObject()
-      })
+    vi.spyOn(IncompleteRent, 'insertOne').mockImplementation(async (doc) => {
+      saved = doc as Record<string, unknown>
+    })
 
   it('n’enregistre rien sans annonce incomplète', async () => {
     const save = saveRent()
@@ -267,7 +261,7 @@ describe('ApiErrorsService — annonce incomplète', () => {
 
   it('tolère un doublon sans bruit', async () => {
     const log = vi.spyOn(PrettyLog, 'call')
-    vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue({
+    vi.spyOn(IncompleteRent, 'insertOne').mockRejectedValue({
       code: 11000,
     })
 
@@ -284,7 +278,7 @@ describe('ApiErrorsService — annonce incomplète', () => {
   it('journalise les autres pannes d’enregistrement', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const error = new Error('mongo down')
-    vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue(error)
+    vi.spyOn(IncompleteRent, 'insertOne').mockRejectedValue(error)
 
     await new ApiErrorsService({
       error: ERROR_CODE.BadLocation,
@@ -298,7 +292,7 @@ describe('ApiErrorsService — annonce incomplète', () => {
 
   it('ne fait pas échouer l’appelant sur une panne d’enregistrement', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.spyOn(IncompleteRent.prototype, 'save').mockRejectedValue(
+    vi.spyOn(IncompleteRent, 'insertOne').mockRejectedValue(
       new Error('mongo down'),
     )
 

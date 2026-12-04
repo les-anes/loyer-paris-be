@@ -139,7 +139,7 @@ export async function getRelevantAdsData(
       skip: page * perPage,
       limit: perPage,
     },
-  ).lean()) as unknown as RelevantAdsData[]
+  )) as unknown as RelevantAdsData[]
 
   const geodataCache: Record<
     string,

@@ -73,17 +73,18 @@ export class ApiErrorsService {
   async saveIncompleteRent() {
     if (!(this.error?.isIncompleteAd && this.incompleteAd)) return
 
-    const incompleteRent = new IncompleteRent({
+    const incompleteRent = {
       id: this.incompleteAd.id,
       url: this.incompleteAd.url,
       website: this.incompleteAd.website,
       errorType: this.error.error,
       errorMessage: this.error.msg,
+      createdAt: new Date(),
       ...(this.incompleteAd.city != null && { city: this.incompleteAd.city }),
-    })
+    }
 
     try {
-      await incompleteRent.save()
+      await IncompleteRent.insertOne(incompleteRent)
       PrettyLog.call('incomplete ad saved', 'green')
     } catch (err) {
       if (err.code === 11000) {

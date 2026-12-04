@@ -1,157 +1,204 @@
-import mongoose, { Model } from 'mongoose'
+import { MongoClient, type Db, type IndexDescription } from 'mongodb'
+import { Schema } from 'effect'
 
 import { PrettyLog } from '@services/helpers/pretty-log'
+import { MongoCollection } from './collection'
+import {
+  RentDocument,
+  rentIndexes,
+  type RentDocument as RentDoc,
+} from './rent.model'
+import {
+  IncompleteRentDocument,
+  incompleteRentIndexes,
+  type IncompleteRentDocument as IncompleteRentDoc,
+} from './incomplete-rent.model'
+import {
+  EmpriseBatieDocument,
+  empriseBatieIndexes,
+  type EmpriseBatieDocument as EmpriseBatieDoc,
+} from './emprisebatie.model'
+import { ZoneRow, zoneIndexes, type ZoneDocument } from './zone.model'
 
-function makeNewConnection(uri: string) {
-  const db = mongoose.createConnection(uri)
+/**
+ * Trois connexions natives (driver MongoDB) :
+ * - principale (rents, incompleteRents)
+ * - zones (collections geojson des main-cities)
+ * - emprise batie
+ */
+function makeConnection(uri: string, name: string, defaultDbName: string) {
+  const client = new MongoClient(uri)
 
-  db.on('error', function (error) {
+  const ready: Promise<Db> = client.connect().then(() => {
+    PrettyLog.call(`MongoDB :: connected ${name}`, 'green')
+    return client.db(client.options.dbName ?? defaultDbName)
+  })
+  // Branche dédiée pour éviter une unhandled rejection si personne n'attend
+  // `ready` (ex : env de test sans la base visée).
+  ready.catch((error) => {
     PrettyLog.call(
-      `MongoDB :: connection ${this.name} ${JSON.stringify(error)}`,
+      `MongoDB :: connection ${name} ${JSON.stringify(error)}`,
       'red',
     )
-    db.close().catch(() =>
-      PrettyLog.call(`MongoDB :: failed to close connection ${this.name}`),
-    )
   })
 
-  db.on('connected', function () {
-    if (process.env.CURRENT_ENV === 'dev') {
-      mongoose.set('debug', function (col, method, query, doc) {
-        PrettyLog.call(
-          `MongoDB :: ${this.conn.name} ${col}.${method}(${JSON.stringify(query)},${JSON.stringify(doc)})`,
-        )
-      })
-    }
-    PrettyLog.call(`MongoDB :: connected ${this.name}`, 'green')
-  })
-
-  db.on('disconnected', function () {
-    PrettyLog.call(`MongoDB :: disconnected ${this.name}`, 'green')
-  })
-
-  return db
+  return { client, ready, name }
 }
 
 // Use
 const localConnectionString = 'mongodb://localhost/loyer-paris-be'
 
-const rentConnection = makeNewConnection(
+const rentConnection = makeConnection(
   process.env.MONGODB_URI || localConnectionString,
+  'rents',
+  'loyer-paris-be',
 )
-const empriseBatieConnection = makeNewConnection(
+const empriseBatieConnection = makeConnection(
   process.env.MONGODB_URI_EMPRISE_BATIE || localConnectionString,
+  'emprise-batie',
+  'loyer-paris-be',
 )
-const encadrementZone1Connection = makeNewConnection(
+const zonesConnection = makeConnection(
   process.env.MONGODB_URI_ZONES || localConnectionString,
+  'zones',
+  'loyer-paris-be',
 )
 
-import rentSchema from './rent.model'
-import incompleteRentSchema from './incomplete-rent.model'
-import empriseBatieSchema from './emprisebatie.model'
-import zoneSchema, { ZoneDocument } from './zone.model'
+const collectionOf =
+  (
+    connection: ReturnType<typeof makeConnection>,
+    name: string,
+  ): (() => Promise<
+    import('mongodb').Collection<import('mongodb').Document>
+  >) =>
+  () =>
+    connection.ready.then((db) => db.collection(name))
 
-export const Rent = rentConnection.model('Rent', rentSchema)
-export const IncompleteRent = rentConnection.model(
-  'IncompleteRent',
-  incompleteRentSchema,
+export const Rent = new MongoCollection<RentDoc>(
+  collectionOf(rentConnection, 'rents'),
+  RentDocument,
 )
-export const EmpriseBatie = empriseBatieConnection.model(
-  'Batie',
-  empriseBatieSchema,
+export const IncompleteRent = new MongoCollection<IncompleteRentDoc>(
+  collectionOf(rentConnection, 'incompleterents'),
+  IncompleteRentDocument,
 )
+export const EmpriseBatie = new MongoCollection<EmpriseBatieDoc>(
+  collectionOf(empriseBatieConnection, 'baties'),
+  EmpriseBatieDocument,
+)
+
+export type ZoneCollection = MongoCollection<ZoneDocument>
+
+const zoneCollection = (name: string): ZoneCollection =>
+  new MongoCollection<ZoneDocument>(
+    collectionOf(zonesConnection, name),
+    ZoneRow as unknown as Schema.Schema<ZoneDocument>,
+  )
 
 // https://www.data.gouv.fr/fr/datasets/resultats-des-observatoires-locaux-des-loyers-par-agglomeration/
-export const LyonGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('lyongeojsons', zoneSchema)
-export const LilleGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('lillegeojsons', zoneSchema)
-export const PlaineCommuneGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'plainecommunegeojsons',
-    zoneSchema,
+export const LyonGeojson = zoneCollection('lyongeojsons')
+export const LilleGeojson = zoneCollection('lillegeojsons')
+export const PlaineCommuneGeojson = zoneCollection('plainecommunegeojsons')
+export const EstEnsembleGeojson = zoneCollection('estensemblegeojsons')
+export const ParisGeojson = zoneCollection('parisgeojsons')
+export const MontpellierGeojson = zoneCollection('montpelliergeojsons')
+export const BordeauxGeojson = zoneCollection('bordeauxgeojsons')
+export const PaysBasqueGeojson = zoneCollection('paysbasquegeojsons')
+export const GrenobleGeojson = zoneCollection('grenoblegeojsons')
+export const ToulouseGeojson = zoneCollection('toulousegeojsons')
+export const BrestGeojson = zoneCollection('brestgeojsons')
+export const SaintMaloGeojson = zoneCollection('saintmalogeojsons')
+export const AlençonGeojson = zoneCollection('alencongeojsons')
+export const RennesGeojson = zoneCollection('rennesgeojsons')
+export const LaRochelleGeojson = zoneCollection('larochellegeojsons')
+export const ToulonGeojson = zoneCollection('toulongeojsons')
+export const AnnecyGeojson = zoneCollection('annecygeojsons')
+export const MarseilleGeojson = zoneCollection('marseillegeojsons')
+export const NiceGeojson = zoneCollection('nicegeojsons')
+export const NantesGeojson = zoneCollection('nantesgeojsons')
+export const StrasbourgGeojson = zoneCollection('strasbourggeojsons')
+export const NancyGeojson = zoneCollection('nancygeojsons')
+export const ToursGeojson = zoneCollection('toursgeojsons')
+export const ArrasGeojson = zoneCollection('arrasgeojsons')
+export const VannesGeojson = zoneCollection('vannesgeojsons')
+export const ClermontFerrandGeojson = zoneCollection('clermontferrandgeojsons')
+export const BastiaGeojson = zoneCollection('bastiageojsons')
+export const AjaccioGeojson = zoneCollection('ajacciogeojsons')
+export const ArlesGeojson = zoneCollection('arlesgeojsons')
+export const FréjusGeojson = zoneCollection('frejusgeojsons')
+
+const zoneCollectionNames = [
+  'lyongeojsons',
+  'lillegeojsons',
+  'plainecommunegeojsons',
+  'estensemblegeojsons',
+  'parisgeojsons',
+  'montpelliergeojsons',
+  'bordeauxgeojsons',
+  'paysbasquegeojsons',
+  'grenoblegeojsons',
+  'toulousegeojsons',
+  'brestgeojsons',
+  'saintmalogeojsons',
+  'alencongeojsons',
+  'rennesgeojsons',
+  'larochellegeojsons',
+  'toulongeojsons',
+  'annecygeojsons',
+  'marseillegeojsons',
+  'nicegeojsons',
+  'nantesgeojsons',
+  'strasbourggeojsons',
+  'nancygeojsons',
+  'toursgeojsons',
+  'arrasgeojsons',
+  'vannesgeojsons',
+  'clermontferrandgeojsons',
+  'bastiageojsons',
+  'ajacciogeojsons',
+  'arlesgeojsons',
+  'frejusgeojsons',
+]
+
+async function ensureIndexes(
+  connection: ReturnType<typeof makeConnection>,
+  specs: Array<[string, IndexDescription[]]>,
+): Promise<void> {
+  const db = await connection.ready
+  await Promise.all(
+    specs.map(([name, indexes]) => db.collection(name).createIndexes(indexes)),
   )
-export const EstEnsembleGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'estensemblegeojsons',
-    zoneSchema,
+}
+
+/**
+ * Recréation des index à la connexion (l'ancien autoIndex de mongoose).
+ * `createIndexes` est idempotent : un index identique déjà présent est
+ * laissé tel quel.
+ */
+export const indexesReady: Promise<void> = Promise.all([
+  ensureIndexes(rentConnection, [
+    ['rents', rentIndexes],
+    ['incompleterents', incompleteRentIndexes],
+  ]),
+  ensureIndexes(empriseBatieConnection, [['baties', empriseBatieIndexes]]),
+  ensureIndexes(
+    zonesConnection,
+    zoneCollectionNames.map(
+      (name) => [name, zoneIndexes] as [string, IndexDescription[]],
+    ),
+  ),
+]).then(() => undefined)
+indexesReady.catch((error) => {
+  PrettyLog.call(
+    `MongoDB :: index creation failed ${JSON.stringify(error)}`,
+    'red',
   )
-export const ParisGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('parisgeojsons', zoneSchema)
-export const MontpellierGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'montpelliergeojsons',
-    zoneSchema,
-  )
-export const BordeauxGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('bordeauxgeojsons', zoneSchema)
-export const PaysBasqueGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'paysbasquegeojsons',
-    zoneSchema,
-  )
-export const GrenobleGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('grenoblegeojsons', zoneSchema)
-export const ToulouseGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('toulousegeojsons', zoneSchema)
-export const BrestGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('brestgeojsons', zoneSchema)
-export const SaintMaloGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'saintmalogeojsons',
-    zoneSchema,
-  )
-export const AlençonGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('alencongeojsons', zoneSchema)
-export const RennesGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('rennesgeojsons', zoneSchema)
-export const LaRochelleGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'larochellegeojsons',
-    zoneSchema,
-  )
-export const ToulonGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('toulongeojsons', zoneSchema)
-export const AnnecyGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('annecygeojsons', zoneSchema)
-export const MarseilleGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'marseillegeojsons',
-    zoneSchema,
-  )
-export const NiceGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('nicegeojsons', zoneSchema)
-export const NantesGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('nantesgeojsons', zoneSchema)
-export const StrasbourgGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'strasbourggeojsons',
-    zoneSchema,
-  )
-export const NancyGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('nancygeojsons', zoneSchema)
-export const ToursGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('toursgeojsons', zoneSchema)
-export const ArrasGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('arrasgeojsons', zoneSchema)
-export const VannesGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('vannesgeojsons', zoneSchema)
-export const ClermontFerrandGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>(
-    'clermontferrandgeojsons',
-    zoneSchema,
-  )
-export const BastiaGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('bastiageojsons', zoneSchema)
-export const AjaccioGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('ajacciogeojsons', zoneSchema)
-export const ArlesGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('arlesgeojsons', zoneSchema)
-export const FréjusGeojson: Model<ZoneDocument> =
-  encadrementZone1Connection.model<ZoneDocument>('frejusgeojsons', zoneSchema)
+})
 
 export const closeAllConnections = async () => {
-  await rentConnection.close()
-  await empriseBatieConnection.close()
-  await encadrementZone1Connection.close()
+  await Promise.all(
+    [rentConnection, empriseBatieConnection, zonesConnection].map(
+      (connection) => connection.client.close(),
+    ),
+  )
 }

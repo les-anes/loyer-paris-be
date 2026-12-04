@@ -1,6 +1,6 @@
 // Fichier d'instrumentation Sentry : préchargé via `--import` avant
 // l'application (voir scripts dev/prod dans package.json) pour que
-// Sentry.init s'exécute AVANT le chargement d'express/mongoose — dans un
+// Sentry.init s'exécute AVANT le chargement d'express/mongodb — dans un
 // bundle ESM, les imports sont évalués avant toute initialisation en ligne.
 // Depuis @sentry/node v8 (API v10+ native OpenTelemetry), les intégrations
 // HTTP et Express sont activées par défaut ; plus besoin de

@@ -61,7 +61,12 @@ export async function getLegalPerDate(
     isParticulier,
   )
 
-  return await Rent.aggregate([
+  return await Rent.aggregate<{
+    weekDate: string
+    isIllegalCount: number
+    totalCount: number
+    illegalPercentage: number
+  }>([
     {
       $match: filter,
     },

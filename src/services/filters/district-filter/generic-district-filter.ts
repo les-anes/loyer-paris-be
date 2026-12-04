@@ -3,12 +3,12 @@ import { DistrictFilterParent } from './district-filter-parent'
 import { Coordinate } from '@interfaces/shared'
 import { AvailableCities } from '@services/city-config/classic-cities'
 import { ZoneDocument } from '@db/zone.model'
-import { Model } from 'mongoose'
+import { ZoneCollection } from '@db/db'
 
 export class GenericDistrictFilter extends DistrictFilterParent {
   constructor(
     mainCity: AvailableMainCities,
-    geojson: Model<ZoneDocument>,
+    geojson: ZoneCollection,
     {
       coordinates,
       city,

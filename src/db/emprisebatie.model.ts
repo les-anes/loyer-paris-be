@@ -1,14 +1,17 @@
-import mongoose from 'mongoose'
-const Schema = mongoose.Schema
+import { Schema } from 'effect'
+import { ObjectId, type IndexDescription } from 'mongodb'
 
-const schema = new Schema({
-  OBJECTID: { type: Number, required: true, unique: true },
-  geometry: { type: Object, required: true },
-  properties: { type: Object, required: true },
+export const EmpriseBatieDocument = Schema.Struct({
+  _id: Schema.instanceOf(ObjectId),
+  OBJECTID: Schema.Number,
+  geometry: Schema.Unknown,
+  properties: Schema.Record(Schema.String, Schema.Unknown),
 })
+export type EmpriseBatieDocument = Schema.Schema.Type<
+  typeof EmpriseBatieDocument
+>
 
-schema.index({ geometry: '2dsphere' })
-
-schema.set('toJSON', { virtuals: true })
-
-export default schema
+export const empriseBatieIndexes: IndexDescription[] = [
+  { key: { OBJECTID: 1 }, unique: true },
+  { key: { geometry: '2dsphere' } },
+]

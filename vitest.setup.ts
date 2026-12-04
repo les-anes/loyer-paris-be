@@ -6,3 +6,6 @@ try {
 }
 process.env.CURRENT_ENV = 'test'
 process.env.MONGODB_URI = process.env.MONGO_URL
+// Les 3 connexions de src/db pointent vers la même Mongo en mémoire.
+process.env.MONGODB_URI_ZONES = process.env.MONGO_URL
+process.env.MONGODB_URI_EMPRISE_BATIE = process.env.MONGO_URL

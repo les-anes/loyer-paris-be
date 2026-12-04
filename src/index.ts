@@ -1,6 +1,6 @@
 // Sentry est initialisé dans src/instrument.ts, préchargé via --import
 // (voir scripts dev/prod) : dans le bundle ESM, tout import statique
-// (express, mongoose…) est évalué avant le corps du module, donc un
+// (express, mongodb…) est évalué avant le corps du module, donc un
 // `import './instrument'` ici arriverait trop tard.
 import { CronJobsService } from '@cronjobs/cronjobs'
 import * as Sentry from '@sentry/node'

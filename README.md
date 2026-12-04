@@ -32,7 +32,7 @@ npm run dev
 
 ## Sentry (v10+, natif OpenTelemetry)
 
-L'instrumentation Sentry vit dans `src/instrument.ts` et est **préchargée avant l'application** pour que `Sentry.init` s'exécute avant le chargement d'express/mongoose (indispensable au tracing des routes en v10+) :
+L'instrumentation Sentry vit dans `src/instrument.ts` et est **préchargée avant l'application** pour que `Sentry.init` s'exécute avant le chargement d'express/mongodb (indispensable au tracing des routes en v10+) :
 
 - dev : `npm run dev` → `tsx watch --import ./src/instrument.ts …`
 - prod : `npm run start` → `node --import ./build/instrument.js …` (`build/instrument.js` est une entrée tsdown séparée)
