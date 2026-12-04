@@ -7,12 +7,10 @@
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["node", "vitest/globals"],
-    "experimentalDecorators": true,
     "lib": ["es2022", "dom", "dom.iterable"],
     "baseUrl": "./src",
 
     "paths": {
-      "@api/*": ["api/*"],
       "@core/*": ["core/*"],
       "@cronjobs/*": ["cronjobs/*"],
       "@db/*": ["db/*"],

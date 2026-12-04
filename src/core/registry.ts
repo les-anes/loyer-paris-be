@@ -28,12 +28,12 @@ export interface SiteConfig {
   readonly mapping: (body: Body) => Promise<Ad>
 }
 
-type WebsiteCtor = new (res: unknown, props: { body: Body }) => Website
+type WebsiteCtor = new (props: { body: Body }) => Website
 
 const fromSubclass =
   (Ctor: WebsiteCtor) =>
   (body: Body): Promise<Ad> =>
-    new Ctor(null, { body }).mapping()
+    new Ctor({ body }).mapping()
 
 /** Un site par entrée de WEBSITE_LIST ; la sous-classe fait office de config. */
 export const SiteRegistry: Record<WebsiteType, SiteConfig> = {

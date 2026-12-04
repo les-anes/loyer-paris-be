@@ -4,5 +4,5 @@
     ],
     "ext": ".ts,.js",
     "ignore": [],
-    "exec": "ts-node ./src/index.ts"
+    "exec": "tsx watch --import ./src/instrument.ts --env-file-if-exists=.env src/core/server.ts"
 }

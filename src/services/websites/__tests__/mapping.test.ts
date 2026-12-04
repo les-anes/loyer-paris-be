@@ -20,11 +20,7 @@ import { Pap } from '@services/websites/pap/pap'
 import { SeLoger } from '@services/websites/seloger/seloger'
 import { Superimmo } from '@services/websites/superimmo/superimmo'
 import { PARTICULIER, Website, WebsiteType } from '@services/websites/website'
-import {
-  closeDbConnections,
-  mockExpressResponse,
-} from '@test-utils/website-test-harness'
-import { Response } from 'express'
+import { closeDbConnections } from '@test-utils/website-test-harness'
 
 vi.mock('@services/extraction/extract-ad')
 
@@ -52,10 +48,7 @@ const fakeAd = (over: Partial<Ad> = {}): Ad => ({
   ...over,
 })
 
-type WebsiteCtor = new (
-  res: Response,
-  props: { body: Body; id?: string },
-) => Website
+type WebsiteCtor = new (props: { body: Body }) => Website
 
 // [classe, website, renter forcé, renter de repli] configurés sur le site
 const SITES: Array<[WebsiteCtor, WebsiteType, string, string]> = [
@@ -81,7 +74,7 @@ const withBody = (
   WebsiteClass: WebsiteCtor,
   body: Partial<Body> = {},
 ): Website =>
-  new WebsiteClass(mockExpressResponse(), {
+  new WebsiteClass({
     body: {
       id: '234523',
       platform: 'chrome',

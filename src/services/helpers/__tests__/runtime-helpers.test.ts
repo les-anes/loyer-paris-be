@@ -1,6 +1,4 @@
 import type { MockInstance } from 'vitest'
-import { Request } from 'express'
-import { IpService } from '@services/helpers/ip'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Vega } from '@services/helpers/vega'
 
@@ -65,31 +63,3 @@ describe('Vega.commonOpt', () => {
     expect(opt.config.axis.gridOpacity).toBe(0.2)
   })
 })
-
-describe('IpService', () => {
-  const fakeRequest = (forwarded?: string, remote = '10.0.0.1'): Request =>
-    ({
-      header: (name: string) =>
-        name === 'x-forwarded-for' ? forwarded : undefined,
-      connection: { remoteAddress: remote },
-    }) as unknown as Request
-
-  it('préfère l’en-tête x-forwarded-for', () => {
-    expect(new IpService(fakeRequest('1.2.3.4')).ip).toBe('1.2.3.4')
-  })
-
-  it('retombe sur l’adresse de connexion', () => {
-    expect(new IpService(fakeRequest(undefined, '10.0.0.7')).ip).toBe(
-      '10.0.0.7',
-    )
-  })
-
-  it('mémorise une adresse déjà vue', () => {
-    const service = new IpService(fakeRequest('9.9.9.9'))
-
-    expect(service.isIpCached()).toBe(false)
-    expect(service.saveIp()).toBe(true)
-    expect(service.isIpCached()).toBe(true)
-  })
-})
-

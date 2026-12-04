@@ -13,4 +13,4 @@ COPY . .
 
 RUN npm run build:prod
 
-CMD ["npm", "run", "start"]
+CMD ["npm", "run", "prod"]
