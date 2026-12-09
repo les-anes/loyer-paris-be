@@ -683,7 +683,12 @@
       },
       {
         "start": "2025-11-25",
+        "end": "2026-11-24",
         "file": "encadrements_pays-basque_2025.json"
+      },
+      {
+        "start": "2026-11-25",
+        "file": "encadrements_pays-basque_2026.json"
       }
     ]
   },
