@@ -64,9 +64,7 @@ export class MongoCollection<T> {
   private logSkippedDocument(doc: unknown, error: unknown): void {
     const id = (doc as { _id?: unknown } | null)?._id
     const message = String((error as Error)?.message ?? error)
-    const fields = [
-      ...message.matchAll(/at \["([^"]+)"\]/g),
-    ].map((m) => m[1])
+    const fields = [...message.matchAll(/at \["([^"]+)"\]/g)].map((m) => m[1])
     PrettyLog.call(
       `MongoDB :: document ignoré (schéma invalide) _id=${String(id)} champ(s)=${fields.length ? fields.join(', ') : 'inconnu'} :: ${message.split('\n')[0]}`,
       'red',

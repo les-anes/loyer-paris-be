@@ -71,8 +71,7 @@ describe('lectures tolérantes aux documents legacy (LPB-17 F6)', () => {
     await closeAllConnections()
   })
 
-  const loggedText = () =>
-    logSpy.mock.calls.map((c) => String(c[0])).join('\n')
+  const loggedText = () => logSpy.mock.calls.map((c) => String(c[0])).join('\n')
 
   it('find décode par document : valides retournés, invalides ignorés et loggés', async () => {
     const rows = await Rent.find({ id: { $regex: '^legacy-' } })

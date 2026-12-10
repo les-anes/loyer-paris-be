@@ -26,7 +26,11 @@ import { ZoneRow, zoneIndexes, type ZoneDocument } from './zone.model'
  * - zones (collections geojson des main-cities)
  * - emprise batie
  */
-export function makeConnection(uri: string, name: string, defaultDbName: string) {
+export function makeConnection(
+  uri: string,
+  name: string,
+  defaultDbName: string,
+) {
   const isDev = process.env.CURRENT_ENV === 'dev'
   // `monitorCommands` n'existe que pour le log dev : sans l'option, le
   // listener `commandStarted` ci-dessous ne serait jamais appelé.

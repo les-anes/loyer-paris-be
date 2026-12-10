@@ -135,7 +135,7 @@ describe('Extractor.extract', () => {
 
     const schema = mockGenerateObject.mock.calls[0][0].schema as {
       '~standard': {
-        jsonSchema: { input: (o: { target: string }) => any }
+        jsonSchema: { input: (o: { target: string }) => unknown }
       }
     }
     const jsonSchema = schema['~standard'].jsonSchema.input({
