@@ -20,3 +20,29 @@ describe('reduceHtml — parité linkedom vs jsdom (LPB-14)', () => {
     expect(reduceHtml(html, platform)).toBe(expected)
   })
 })
+
+/**
+ * L'extension envoie le `<body>` rendu seul, sans `<html>` : c'est le payload
+ * réel de la prod. linkedom prenait alors `<body>` pour la racine et renvoyait
+ * un TEXT vide (régression LPB-14 vue sur PAP et Bien'ici).
+ */
+describe('reduceHtml — payload réel : <body> seul', () => {
+  const body = (inner: string) =>
+    `<body><header>menu</header><div><h1>Studio</h1><p>Loyer 930 € 29 m²</p></div><footer>pied</footer>${inner}</body>`
+
+  it('garde le texte de la page quand il n y a pas de <main>', () => {
+    const text = reduceHtml(body(''), 'pap')
+    expect(text).toContain('Loyer 930 € 29 m²')
+    expect(text).not.toContain('menu')
+    expect(text).not.toContain('pied')
+  })
+
+  it('même résultat avec ou sans <html> autour du <body>', () => {
+    const bare = reduceHtml(body(''), 'bienici')
+    const wrapped = reduceHtml(
+      `<html><head></head>${body('')}</html>`,
+      'bienici',
+    )
+    expect(bare).toBe(wrapped)
+  })
+})

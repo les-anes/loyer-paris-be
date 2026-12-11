@@ -30,7 +30,13 @@ function trimNextData(nextData: string, platform: WebsiteType): string {
 
 /** Strip script/style/nav/footer, keep main text + JSON-LD + __NEXT_DATA__. */
 export function reduceHtml(html: string, platform: WebsiteType): string {
-  const { document } = parseHTML(html)
+  // L'extension envoie le `<body>` seul : sans `<html>`, linkedom en fait la
+  // racine du document et `document.body` ne contient plus rien.
+  const { document } = parseHTML(
+    /<html[\s>]/i.test(html.slice(0, 1000))
+      ? html
+      : `<html><body>${html}</body></html>`,
+  )
 
   const jsonLd = [
     ...document.querySelectorAll('script[type="application/ld+json"]'),
