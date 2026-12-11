@@ -9,7 +9,7 @@ import { DistrictFilterFactory } from '@services/filters/district-filter/distric
 import { closeDbConnections } from '@test-utils/website-test-harness'
 
 afterAll(closeDbConnections)
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 const zone = (properties: object = {}) => ({
   type: 'Feature',
@@ -25,24 +25,23 @@ const zone = (properties: object = {}) => ({
 /** Double du filtre de quartiers, seule couture Mongo du fichier. */
 const withFilter = (over: object = {}) => {
   const filter = {
-    getDistricts: jest.fn().mockResolvedValue([]),
-    getFirstDistrict: jest.fn().mockResolvedValue(null),
-    digZoneInProperties: jest.fn().mockReturnValue('Zone sondée'),
-    digCityInProperties: jest.fn().mockReturnValue('Ville sondée'),
-    buildGroupBy: jest.fn(
-      (arrondissement: string) => `groupe ${arrondissement}`,
-    ),
+    getDistricts: vi.fn().mockResolvedValue([]),
+    getFirstDistrict: vi.fn().mockResolvedValue(null),
+    digZoneInProperties: vi.fn().mockReturnValue('Zone sondée'),
+    digCityInProperties: vi.fn().mockReturnValue('Ville sondée'),
+    buildGroupBy: vi.fn((arrondissement: string) => `groupe ${arrondissement}`),
     ...over,
   }
-  jest
-    .spyOn(DistrictFilterFactory.prototype, 'currentDistrictFilter')
-    .mockReturnValue(filter as never)
+  vi.spyOn(
+    DistrictFilterFactory.prototype,
+    'currentDistrictFilter',
+  ).mockReturnValue(filter as never)
   return filter
 }
 
 describe('DistrictsList.currentGeodata', () => {
   it('emballe les zones en FeatureCollection', async () => {
-    withFilter({ getDistricts: jest.fn().mockResolvedValue([zone(), zone()]) })
+    withFilter({ getDistricts: vi.fn().mockResolvedValue([zone(), zone()]) })
 
     const geodata = await new DistrictsList('paris').currentGeodata()
 
@@ -52,7 +51,7 @@ describe('DistrictsList.currentGeodata', () => {
 
   it('conserve la géométrie et les propriétés d’origine', async () => {
     withFilter({
-      getDistricts: jest
+      getDistricts: vi
         .fn()
         .mockResolvedValue([
           zone({ zone: 'Saint-Fargeau', codeInsee: '75020' }),
@@ -71,7 +70,7 @@ describe('DistrictsList.currentGeodata', () => {
 
   it('ajoute la zone, la ville et la ville principale aux propriétés', async () => {
     const filter = withFilter({
-      getDistricts: jest.fn().mockResolvedValue([zone()]),
+      getDistricts: vi.fn().mockResolvedValue([zone()]),
     })
 
     const [feature] = (
@@ -91,7 +90,7 @@ describe('DistrictsList.currentGeodata', () => {
   })
 
   it('annonce une ville d’essai comme telle', async () => {
-    withFilter({ getDistricts: jest.fn().mockResolvedValue([zone()]) })
+    withFilter({ getDistricts: vi.fn().mockResolvedValue([zone()]) })
 
     const [feature] = (await new DistrictsList('brest').currentGeodata())
       .features
@@ -113,7 +112,7 @@ describe('DistrictsList.currentFeature', () => {
   it('rend la première zone telle quelle', async () => {
     const first = zone()
     const filter = withFilter({
-      getFirstDistrict: jest.fn().mockResolvedValue(first),
+      getFirstDistrict: vi.fn().mockResolvedValue(first),
     })
 
     await expect(new DistrictsList('paris').currentFeature()).resolves.toBe(

@@ -1,13 +1,14 @@
+import type { Mock } from 'vitest'
 import { Slack } from '@messenger/slack'
 import { PrettyLog } from '@services/helpers/pretty-log'
 
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 /**
  * Le WebClient est construit dans le champ de la classe : on le remplace après
  * coup pour ne garder que la couture HTTP.
  */
-const withClient = (postMessage: jest.Mock) => {
+const withClient = (postMessage: Mock) => {
   const slack = new Slack()
   slack.client = { chat: { postMessage } } as never
   return slack
@@ -15,7 +16,7 @@ const withClient = (postMessage: jest.Mock) => {
 
 describe('Slack.sendMessage', () => {
   it('poste le texte sur le canal demandé', async () => {
-    const postMessage = jest.fn().mockResolvedValue({ ok: true })
+    const postMessage = vi.fn().mockResolvedValue({ ok: true })
 
     await withClient(postMessage).sendMessage('#errors', 'boum')
 
@@ -27,10 +28,10 @@ describe('Slack.sendMessage', () => {
   })
 
   it('journalise la réponse de Slack hors production', async () => {
-    const log = jest.spyOn(PrettyLog, 'call')
+    const log = vi.spyOn(PrettyLog, 'call')
     const response = { ok: true, ts: '1.2' }
 
-    await withClient(jest.fn().mockResolvedValue(response)).sendMessage(
+    await withClient(vi.fn().mockResolvedValue(response)).sendMessage(
       '#errors',
       'boum',
     )
@@ -40,12 +41,10 @@ describe('Slack.sendMessage', () => {
 
   it('avale une panne du client sans faire échouer l’appelant', async () => {
     const error = new Error('slack down')
-    const consoleError = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await expect(
-      withClient(jest.fn().mockRejectedValue(error)).sendMessage(
+      withClient(vi.fn().mockRejectedValue(error)).sendMessage(
         '#errors',
         'boum',
       ),
@@ -55,12 +54,13 @@ describe('Slack.sendMessage', () => {
   })
 
   it('ne journalise rien quand l’envoi échoue', async () => {
-    const log = jest.spyOn(PrettyLog, 'call')
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const log = vi.spyOn(PrettyLog, 'call')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    await withClient(
-      jest.fn().mockRejectedValue(new Error('boom')),
-    ).sendMessage('#errors', 'boum')
+    await withClient(vi.fn().mockRejectedValue(new Error('boom'))).sendMessage(
+      '#errors',
+      'boum',
+    )
 
     expect(log).not.toHaveBeenCalled()
   })

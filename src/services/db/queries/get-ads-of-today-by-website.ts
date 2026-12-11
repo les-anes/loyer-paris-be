@@ -37,7 +37,7 @@ export async function getAdsOfTodayByWebsite(): Promise<
     },
   ]
 
-  return await Rent.aggregate(aggregation)
+  return await Rent.aggregate<{ website: string; count: number }>(aggregation)
 }
 
 export async function getAdsOfWeekByWebsite(): Promise<
@@ -77,5 +77,5 @@ export async function getAdsOfWeekByWebsite(): Promise<
     },
   ]
 
-  return await Rent.aggregate(aggregation)
+  return await Rent.aggregate<{ website: string; count: number }>(aggregation)
 }

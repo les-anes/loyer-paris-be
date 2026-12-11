@@ -1,4 +1,5 @@
 import { Zone, ZoneDocument } from '@db/zone.model'
+import { ZoneCollection } from '@db/db'
 import {
   Coordinate,
   DefaultDistrictItemProperties,
@@ -10,7 +11,7 @@ import { AvailableMainCities } from '@services/city-config/main-cities'
 
 export class DistrictFilterParent {
   mainCity: AvailableMainCities = null
-  GeojsonCollection = null
+  GeojsonCollection: ZoneCollection = null
   city: AvailableCities = null
   coordinates: Coordinate = null
   postalCode: string = null
@@ -97,7 +98,7 @@ export class DistrictFilterParent {
       filter['properties.city'] = { $regex: this.city, $options: 'i' }
     }
 
-    const districts = await this.GeojsonCollection.find(filter).lean()
+    const districts = await this.GeojsonCollection.find(filter)
 
     return districts?.length ? districts : []
   }
@@ -107,7 +108,7 @@ export class DistrictFilterParent {
 
     const districts = await this.GeojsonCollection.find({
       'properties.postalCode': this.postalCode.toString(),
-    }).lean()
+    })
 
     return districts?.length ? districts : []
   }
@@ -116,18 +117,18 @@ export class DistrictFilterParent {
     if (!this.city) return []
 
     if (isOnlyOneCity(this.mainCity)) {
-      return (await this.GeojsonCollection.find({}).lean()) as Zone[]
+      return (await this.GeojsonCollection.find({})) as Zone[]
     } else {
       const districts = await this.GeojsonCollection.find({
         'properties.city': { $regex: this.city, $options: 'i' },
-      }).lean()
+      })
 
       return districts?.length ? districts : []
     }
   }
 
   protected async getDistrictsFromMainCity(): Promise<ZoneDocument[]> {
-    return await this.GeojsonCollection.find({}).lean()
+    return await this.GeojsonCollection.find({})
   }
 
   private async getDistrictFromCoordinate(
@@ -145,7 +146,7 @@ export class DistrictFilterParent {
           },
         },
       },
-    }).lean()
+    })
 
     return district ? [district] : []
   }

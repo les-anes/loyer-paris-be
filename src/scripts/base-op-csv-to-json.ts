@@ -114,9 +114,9 @@ async function main(fileName: string, city = null) {
 
   const year = fileName.split('_')[2]
 
-  const inputPath = path.resolve(__dirname, `./data/${fileName}.csv`)
+  const inputPath = path.resolve(import.meta.dirname, `./data/${fileName}.csv`)
   const outputPath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     `./data/json-data/encadrements_${currentCity}_${year}.json`,
   )
 

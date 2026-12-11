@@ -2,7 +2,10 @@ import { getLegalPerClassicRenterData } from '@services/db/queries/get-legal-per
 import { AvailableMainCities } from '@services/city-config/main-cities'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Vega } from '@services/helpers/vega'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 
 export async function getLegalPerClassicRenter(req: Request, res: Response) {
   PrettyLog.call(`-> ${req.baseUrl} isLegalPerClassicRenter`, 'blue')

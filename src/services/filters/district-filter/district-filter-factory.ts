@@ -35,42 +35,40 @@ import { GenericDistrictFilter } from '@services/filters/district-filter/generic
 import { DistrictFilterParent } from '@services/filters/district-filter/district-filter-parent'
 import { AvailableCities } from '@services/city-config/classic-cities'
 import { Coordinate } from '@interfaces/shared'
-import { ZoneDocument } from '@db/zone.model'
-import { Model } from 'mongoose'
+import { ZoneCollection } from '@db/db'
 
 export class DistrictFilterFactory {
   mainCity: AvailableMainCities
 
-  private genericConfigs: Partial<
-    Record<AvailableMainCities, Model<ZoneDocument>>
-  > = {
-    lyon: LyonGeojson,
-    paysBasque: PaysBasqueGeojson,
-    montpellier: MontpellierGeojson,
-    bordeaux: BordeauxGeojson,
-    lille: LilleGeojson,
-    brest: BrestGeojson,
-    toulouse: ToulouseGeojson,
-    'saint-malo': SaintMaloGeojson,
-    alençon: AlençonGeojson,
-    'la rochelle': LaRochelleGeojson,
-    rennes: RennesGeojson,
-    toulon: ToulonGeojson,
-    annecy: AnnecyGeojson,
-    marseille: MarseilleGeojson,
-    nice: NiceGeojson,
-    nantes: NantesGeojson,
-    strasbourg: StrasbourgGeojson,
-    nancy: NancyGeojson,
-    tours: ToursGeojson,
-    arras: ArrasGeojson,
-    vannes: VannesGeojson,
-    'clermont-ferrand': ClermontFerrandGeojson,
-    bastia: BastiaGeojson,
-    ajaccio: AjaccioGeojson,
-    arles: ArlesGeojson,
-    fréjus: FréjusGeojson,
-  }
+  private genericConfigs: Partial<Record<AvailableMainCities, ZoneCollection>> =
+    {
+      lyon: LyonGeojson,
+      paysBasque: PaysBasqueGeojson,
+      montpellier: MontpellierGeojson,
+      bordeaux: BordeauxGeojson,
+      lille: LilleGeojson,
+      brest: BrestGeojson,
+      toulouse: ToulouseGeojson,
+      'saint-malo': SaintMaloGeojson,
+      alençon: AlençonGeojson,
+      'la rochelle': LaRochelleGeojson,
+      rennes: RennesGeojson,
+      toulon: ToulonGeojson,
+      annecy: AnnecyGeojson,
+      marseille: MarseilleGeojson,
+      nice: NiceGeojson,
+      nantes: NantesGeojson,
+      strasbourg: StrasbourgGeojson,
+      nancy: NancyGeojson,
+      tours: ToursGeojson,
+      arras: ArrasGeojson,
+      vannes: VannesGeojson,
+      'clermont-ferrand': ClermontFerrandGeojson,
+      bastia: BastiaGeojson,
+      ajaccio: AjaccioGeojson,
+      arles: ArlesGeojson,
+      fréjus: FréjusGeojson,
+    }
 
   constructor(mainCity: AvailableMainCities) {
     this.mainCity = mainCity

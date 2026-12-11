@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest'
 import { Zone, ZoneDocument } from '@db/zone.model'
 import { InfoToFilter } from '@interfaces/ad'
 import { DefaultEncadrementItem, EncadrementItem } from '@interfaces/shared'
@@ -728,10 +729,10 @@ describe('ParisFilter — millésime, quartier et mise en forme', () => {
   // override : on intercepte donc la fabrique de quartiers pour rester
   // hors-ligne (sinon chaque test ouvre une requête Mongo sur les zones).
   let matchedDistricts: ZoneDocument[] = []
-  let districtSpy: jest.SpyInstance
+  let districtSpy: MockInstance
 
   beforeEach(() => {
-    districtSpy = jest
+    districtSpy = vi
       .spyOn(DistrictFilterFactory.prototype, 'currentDistrictFilter')
       .mockReturnValue({
         getDistricts: async () => matchedDistricts,

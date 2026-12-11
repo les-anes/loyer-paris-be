@@ -1,7 +1,10 @@
 import { DISPLAY_MAIN_CITY_FIELD } from '@services/districts/districts-list'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Vega } from '@services/helpers/vega'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 import rewind from '@mapbox/geojson-rewind'
 import {
   getMainCityList,

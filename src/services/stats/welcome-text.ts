@@ -1,7 +1,10 @@
 import { AvailableMainCities } from '@services/city-config/main-cities'
 import { getClassicData } from '@services/db/queries/get-classic-data'
 import { PrettyLog } from '@services/helpers/pretty-log'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 
 export async function getWelcomeText(req: Request, res: Response) {
   PrettyLog.call(`-> ${req.baseUrl} getWelcomeText`, 'blue')

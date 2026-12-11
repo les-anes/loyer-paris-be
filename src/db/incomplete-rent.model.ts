@@ -1,18 +1,20 @@
-import mongoose from 'mongoose'
-const Schema = mongoose.Schema
+import { Schema } from 'effect'
+import { ObjectId, type IndexDescription } from 'mongodb'
 
-const schema = new Schema({
-  id: { type: String, required: true },
-  website: { type: String, required: true },
-  url: { type: String, required: true },
-  errorType: { type: String, required: true },
-  errorMessage: { type: String, required: true },
-  city: { type: String, required: false },
-  createdAt: { type: Date, default: Date.now },
+export const IncompleteRentDocument = Schema.Struct({
+  _id: Schema.instanceOf(ObjectId),
+  id: Schema.String,
+  website: Schema.String,
+  url: Schema.String,
+  errorType: Schema.String,
+  errorMessage: Schema.String,
+  city: Schema.optional(Schema.String),
+  createdAt: Schema.Date,
 })
+export type IncompleteRentDocument = Schema.Schema.Type<
+  typeof IncompleteRentDocument
+>
 
-schema.index({ id: 1, website: 1 }, { unique: true })
-
-schema.set('toJSON', { virtuals: true })
-
-export default schema
+export const incompleteRentIndexes: IndexDescription[] = [
+  { key: { id: 1, website: 1 }, unique: true },
+]
