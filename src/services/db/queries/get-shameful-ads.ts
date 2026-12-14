@@ -31,7 +31,7 @@ export async function getShamefulAdsData(
     ...getMainCityFilter(city as AvailableMainCities),
   }
 
-  return await Rent.find(
+  return (await Rent.find(
     filter,
     {
       website: 1,
@@ -42,5 +42,10 @@ export async function getShamefulAdsData(
     {
       sort: { createdAt: -1 },
     },
-  )
+  )) as unknown as {
+    url: string
+    website: string
+    priceExcludingCharges: number
+    maxPrice: number
+  }[]
 }

@@ -5,8 +5,8 @@
  * Throwaway script, not wired into production. For each fixture payload under
  * src/services/websites/*\/__tests__\/*-payload.json it:
  *   1. decodes body.data (a JSON-encoded HTML string),
- *   2. reduces the HTML with jsdom (strip script/style/nav/footer, keep main
- *      text + JSON-LD + __NEXT_DATA__),
+ *   2. reduces the HTML with linkedom (strip script/style/nav/footer, keep
+ *      main text + JSON-LD + __NEXT_DATA__),
  *   3. extracts an ad object with generateObject on the direct DeepSeek API,
  *   4. records token usage, latency, and whether native structured output
  *      worked or a JSON-mode fallback was needed,
@@ -17,9 +17,10 @@
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import { generateObject, generateText } from 'ai'
 import fs from 'fs'
-import { JSDOM } from 'jsdom'
 import path from 'path'
 import { z } from 'zod'
+import { reduceHtml } from '@services/helpers/html'
+import type { WebsiteType } from '@services/websites/website'
 
 const MODEL_ID = process.env.DEEPSEEK_MODEL ?? 'deepseek-flash'
 // DEEPSEEK_ENDPOINT=responses uses the Responses API endpoint, which supports
@@ -96,7 +97,7 @@ function listFixtures(): {
   payloadPath: string
   expectedPath?: string
 }[] {
-  const root = path.resolve(__dirname, '..', 'services', 'websites')
+  const root = path.resolve(import.meta.dirname, '..', 'services', 'websites')
   const out: { site: string; payloadPath: string; expectedPath?: string }[] = []
   for (const site of fs.readdirSync(root)) {
     const testDir = path.join(root, site, '__tests__')
@@ -121,45 +122,6 @@ function decodePayload(raw: string): string {
   const html = typeof once === 'string' ? once : JSON.stringify(once)
   // Some captures carry a stray leading quote before <body>/<html>.
   return html.replace(/^"+/, '')
-}
-
-/** Strip script/style/nav/footer, keep main text + JSON-LD + __NEXT_DATA__. */
-function reduceHtml(html: string): string {
-  const { document } = new JSDOM(html).window
-
-  const jsonLd = [
-    ...document.querySelectorAll('script[type="application/ld+json"]'),
-  ]
-    .map((s) => s.textContent ?? '')
-    .filter(Boolean)
-    .join('\n')
-  const nextData =
-    document.querySelector('script#__NEXT_DATA__')?.textContent?.trim() ?? ''
-
-  document
-    .querySelectorAll('script, style, nav, footer, header, noscript, iframe')
-    .forEach((el) => {
-      const isScript = el.tagName === 'SCRIPT'
-      if (
-        isScript &&
-        (el.getAttribute('type') === 'application/ld+json' ||
-          el.id === '__NEXT_DATA__')
-      ) {
-        return // keep structured data
-      }
-      el.remove()
-    })
-
-  const main = document.querySelector('main') ?? document.body
-  const text = (main?.textContent ?? '').replace(/\s+/g, ' ').trim()
-
-  return [
-    jsonLd ? `JSON-LD:\n${jsonLd}` : '',
-    nextData ? `__NEXT_DATA__:\n${nextData}` : '',
-    text ? `TEXT:\n${text}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n')
 }
 
 const PROMPT = `Tu es un extracteur de donnees pour des annonces immobilieres francaises.
@@ -281,7 +243,7 @@ async function main() {
     const name = path.relative(process.cwd(), payloadPath)
     const raw = fs.readFileSync(payloadPath, 'utf8')
     const html = decodePayload(raw)
-    const reduced = reduceHtml(html)
+    const reduced = reduceHtml(html, site as WebsiteType)
 
     const report: FixtureReport = {
       fixture: name,
@@ -331,7 +293,7 @@ async function main() {
   }
 
   const outPath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     '..',
     '..',
     '.docket',

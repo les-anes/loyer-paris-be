@@ -10,7 +10,10 @@ import { FilterFactory } from '@services/filters/encadrement-filter/filter-facto
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { roundNumber } from '@services/helpers/round-number'
 import { YearBuiltService } from '@services/helpers/year-built'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 
 export async function simulator(req: Request, res: Response) {
   PrettyLog.call(`-> ${req.baseUrl} simulator`, 'blue')

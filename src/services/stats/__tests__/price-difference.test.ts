@@ -1,16 +1,19 @@
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 import { getClassicData } from '@services/db/queries/get-classic-data'
 import { getPriceDifference } from '../price-difference'
 
-jest.mock('@db/db', () => ({}))
-jest.mock('@services/db/queries/get-classic-data', () => ({
-  getClassicData: jest.fn(),
+vi.mock('@db/db', () => ({}))
+vi.mock('@services/db/queries/get-classic-data', () => ({
+  getClassicData: vi.fn(),
 }))
 
-const mockedGetClassicData = jest.mocked(getClassicData)
+const mockedGetClassicData = vi.mocked(getClassicData)
 
 describe('getPriceDifference', () => {
-  beforeEach(() => jest.clearAllMocks())
+  beforeEach(() => vi.clearAllMocks())
 
   it.each([
     ['paris', ['75001', '75020']],
@@ -27,7 +30,7 @@ describe('getPriceDifference', () => {
         query: {},
         baseUrl: '/stats',
       } as unknown as Request
-      const json = jest.fn()
+      const json = vi.fn()
       const res = { json } as unknown as Response
 
       await expect(getPriceDifference(req, res)).resolves.toBeUndefined()
@@ -59,8 +62,8 @@ describe('getPriceDifference', () => {
       query: {},
       baseUrl: '/stats',
     } as unknown as Request
-    const json = jest.fn()
-    const status = jest.fn().mockReturnValue({ json })
+    const json = vi.fn()
+    const status = vi.fn().mockReturnValue({ json })
 
     await getPriceDifference(req, { status } as unknown as Response)
 

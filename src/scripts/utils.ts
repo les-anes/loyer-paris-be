@@ -1,6 +1,7 @@
-import axios from 'axios'
 import fs from 'fs'
 import path from 'path'
+import { Readable } from 'stream'
+import { pipeline } from 'stream/promises'
 import AdmZip from 'adm-zip'
 import csv from 'csv-parser'
 import iconv from 'iconv-lite'
@@ -16,10 +17,10 @@ function normalizeHeader(header: string): string {
 
 export async function fetchCityInfo(city: string) {
   try {
-    const response = await axios(
+    const response = await fetch(
       `https://api-adresse.data.gouv.fr/search/?q=${city}&limit=1`,
     )
-    return response.data
+    return await response.json()
   } catch (error) {
     console.error(error)
   }
@@ -27,10 +28,10 @@ export async function fetchCityInfo(city: string) {
 
 export async function fetchMoreCityInfo(inseeCode: string) {
   try {
-    const response = await axios(
+    const response = await fetch(
       `https://geo.api.gouv.fr/communes/${inseeCode}?fields=code,nom,codesPostaux`,
     )
-    return response.data
+    return await response.json()
   } catch (error) {
     console.error(error)
   }
@@ -43,33 +44,29 @@ export async function fetchObservatoiresDesLoyers(
   const observatoire = `${departement}${observatoireNumber}`
 
   let year = new Date().getFullYear()
-  let data = null
+  let data: boolean | null = null
 
   do {
     const fileName = `Base_OP_${year}_L${observatoire}.zip`
-    const targetPath = path.resolve(__dirname, './data', fileName)
-    try {
-      const url = `https://www.observatoires-des-loyers.org/datagouv/${year}/Base_OP_${year}_L${observatoire}.zip`
-      // eslint-disable-next-line no-console
-      console.log('Fetching..', url)
-      const response = await axios(url, { responseType: 'stream' })
-      data = response.data
+    const targetPath = path.resolve(import.meta.dirname, './data', fileName)
+    const url = `https://www.observatoires-des-loyers.org/datagouv/${year}/Base_OP_${year}_L${observatoire}.zip`
+    // eslint-disable-next-line no-console
+    console.log('Fetching..', url)
+    const response = await fetch(url)
 
+    if (response.status === 404) {
+      year -= 1
+    } else if (!response.ok) {
+      console.error(new Error(`HTTP ${response.status} — ${url}`))
+    } else if (response.body) {
       const writer = fs.createWriteStream(targetPath)
-      response.data.pipe(writer)
-
-      await new Promise<void>((resolve, reject) => {
-        writer.on('finish', () => resolve())
-        writer.on('error', reject)
-      })
-    } catch (error) {
-      if (error.status === 404) {
-        year -= 1
-      } else {
-        console.error(error)
-      }
-      if (year < 2020) throw 'no result'
+      await pipeline(
+        Readable.fromWeb(response.body as import('stream/web').ReadableStream),
+        writer,
+      )
+      data = true
     }
+    if (year < 2020) throw 'no result'
   } while (data === null)
 
   return { year: year.toString(), observatoire }
@@ -77,9 +74,9 @@ export async function fetchObservatoiresDesLoyers(
 
 export async function unzip(year: string, observatoire: string) {
   const fileName = `Base_OP_${year}_L${observatoire}.zip`
-  const zipPath = path.resolve(__dirname, './data', fileName)
+  const zipPath = path.resolve(import.meta.dirname, './data', fileName)
 
-  const outputDir = path.resolve(__dirname, 'data')
+  const outputDir = path.resolve(import.meta.dirname, 'data')
 
   const zip = new AdmZip(zipPath)
 
@@ -111,7 +108,7 @@ export async function observatoireVerification(
   year: string,
 ): Promise<boolean> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -184,7 +181,7 @@ export async function readCityList(
   year: string,
 ): Promise<string[]> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -239,7 +236,7 @@ export async function getCityByInsee(
   year: string,
 ): Promise<{ [city: string]: string }> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -304,7 +301,7 @@ export async function getZonesByInsee(
   year: string,
 ): Promise<{ [city: string]: string[] }> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `L${observatoire}Zonage${year}.csv`,
   )
@@ -379,7 +376,7 @@ export async function getHouse(
   year: string,
 ): Promise<boolean> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `Base_OP_${year}_L${observatoire}.csv`,
   )
@@ -416,7 +413,7 @@ export async function getBuiltYearRangeEnd(
   year: string,
 ): Promise<boolean> {
   const filePath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     './data',
     `Base_OP_${year}_L${observatoire}.csv`,
   )

@@ -1,6 +1,6 @@
 import { ZoneDocument } from '@db/zone.model'
+import { ZoneCollection } from '@db/db'
 import { closeDbConnections } from '@test-utils/website-test-harness'
-import { Model } from 'mongoose'
 import { DistrictFilterFactory } from '../district-filter-factory'
 import { DistrictFilterParent } from '../district-filter-parent'
 import { EstEnsembleDistrictFilter } from '../est-ensemble-district-filter'
@@ -30,16 +30,14 @@ const geojsonDouble = (
   rows: Record<string, ZoneDocument[]> = {},
   coordinate: ZoneDocument | null = null,
 ) => ({
-  find: jest.fn((query: Record<string, unknown>) => ({
-    lean: async () => {
-      const keys = Object.keys(query)
-      return keys.length === 0 ? (rows.$all ?? []) : (rows[keys[0]] ?? [])
-    },
-  })),
-  findOne: jest.fn(() => ({ lean: async () => coordinate })),
+  find: vi.fn(async (query: Record<string, unknown>) => {
+    const keys = Object.keys(query)
+    return keys.length === 0 ? (rows.$all ?? []) : (rows[keys[0]] ?? [])
+  }),
+  findOne: vi.fn(async () => coordinate),
 })
 
-const fakeCollection = jest.fn() as unknown as Model<ZoneDocument>
+const fakeCollection = vi.fn() as unknown as ZoneCollection
 
 const buildFilter = (
   options: {
@@ -55,7 +53,7 @@ const buildFilter = (
   filter.GeojsonCollection = geojsonDouble(
     rows,
     coordinate,
-  ) as unknown as Model<ZoneDocument>
+  ) as unknown as ZoneCollection
   return filter
 }
 
@@ -161,7 +159,7 @@ describe('district-filter — quel quartier pour une annonce', () => {
       })
       filter.GeojsonCollection = geojsonDouble({
         $all: [expected],
-      }) as unknown as Model<ZoneDocument>
+      }) as unknown as ZoneCollection
 
       await expect(filter.getDistricts()).resolves.toEqual([expected])
       expect(filter.GeojsonCollection.find).toHaveBeenCalledWith({})
@@ -225,7 +223,7 @@ describe('district-filter — quel quartier pour une annonce', () => {
       filter.GeojsonCollection = geojsonDouble({
         'properties.c_ar': [zone()],
         'properties.l_qu': [zone()],
-      }) as unknown as Model<ZoneDocument>
+      }) as unknown as ZoneCollection
       return filter
     }
 
@@ -267,7 +265,7 @@ describe('district-filter — quel quartier pour une annonce', () => {
       const filter = new GrenobleDistrictFilter({ districtName: 'Zone A' })
       filter.GeojsonCollection = geojsonDouble({
         'properties.zone': [zone({ zone: 'A' })],
-      }) as unknown as Model<ZoneDocument>
+      }) as unknown as ZoneCollection
 
       await filter.getDistricts()
 
@@ -310,7 +308,7 @@ describe('district-filter — quel quartier pour une annonce', () => {
     ) => {
       filter.GeojsonCollection = geojsonDouble(
         rows,
-      ) as unknown as Model<ZoneDocument>
+      ) as unknown as ZoneCollection
       return filter
     }
 

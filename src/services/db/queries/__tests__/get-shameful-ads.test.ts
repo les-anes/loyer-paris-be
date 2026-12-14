@@ -1,14 +1,14 @@
 import { Rent } from '@db/db'
 import { getShamefulAdsData } from '../get-shameful-ads'
 
-jest.mock('@db/db', () => ({
-  Rent: { find: jest.fn() },
+vi.mock('@db/db', () => ({
+  Rent: { find: vi.fn() },
 }))
 
 describe('getShamefulAdsData', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
-    jest.mocked(Rent.find).mockResolvedValue([])
+    vi.clearAllMocks()
+    vi.mocked(Rent.find).mockResolvedValue([])
   })
 
   it('excludes websites omitted from the classic ads list', async () => {
@@ -24,11 +24,11 @@ describe('getShamefulAdsData', () => {
   })
 
   it('looks back at the last 24 hours', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-11-27T19:00:00.000Z'))
+    vi.useFakeTimers().setSystemTime(new Date('2026-11-27T19:00:00.000Z'))
 
     await getShamefulAdsData('paris', 100)
 
-    jest.useRealTimers()
+    vi.useRealTimers()
     expect(Rent.find).toHaveBeenCalledWith(
       expect.objectContaining({
         createdAt: { $gte: new Date('2026-11-26T19:00:00.000Z') },

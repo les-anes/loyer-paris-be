@@ -67,5 +67,10 @@ export async function getLegalPerCity(
     },
   ]
 
-  return await Rent.aggregate(aggregation)
+  return await Rent.aggregate<{
+    illegalPercentage: number
+    isIllegalCount: number
+    totalCount: number
+    city: string
+  }>(aggregation)
 }

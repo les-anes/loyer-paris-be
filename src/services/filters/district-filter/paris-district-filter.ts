@@ -35,15 +35,15 @@ export class ParisDistrictFilter extends DistrictFilterParent {
         : this.postalCode.slice(-2)
     const districts = await this.GeojsonCollection.find({
       'properties.c_ar': +code,
-    }).lean<Zone[]>()
+    })
 
-    return districts?.length ? districts : []
+    return districts?.length ? (districts as Zone[]) : []
   }
 
   protected async getDistrictFromName(): Promise<Zone[]> {
     const districts = await this.GeojsonCollection.find({
       'properties.l_qu': this.districtName,
-    }).lean<Zone[]>()
+    })
 
     return districts?.length ? districts : []
   }

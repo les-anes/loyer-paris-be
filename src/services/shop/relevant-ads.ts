@@ -6,7 +6,10 @@ import {
   getRelevantAdsDataTotalCount,
 } from '@services/db/queries/get-relevants-ad'
 import { PrettyLog } from '@services/helpers/pretty-log'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 
 export async function getRelevantAds(req: Request, res: Response) {
   PrettyLog.call(`-> ${req.baseUrl} getRelevantAds`, 'blue')

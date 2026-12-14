@@ -2,7 +2,10 @@ import { getLegalPerDate } from '@services/db/queries/get-legal-per-date'
 import { AvailableCityZones } from '@services/city-config/city-selectors'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Vega } from '@services/helpers/vega'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 import { AvailableMainCities } from '@services/city-config/main-cities'
 
 export async function getIsLegalVariation(req: Request, res: Response) {

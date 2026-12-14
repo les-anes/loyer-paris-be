@@ -1,7 +1,10 @@
 import { isOnlyOneCity, label } from '@services/city-config/city-selectors'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { Vega } from '@services/helpers/vega'
-import { Request, Response } from 'express'
+import {
+  LegacyRequest as Request,
+  LegacyResponse as Response,
+} from '@core/legacy-http'
 import rewind from '@mapbox/geojson-rewind'
 import { getLegalPerCity } from '@services/db/queries/get-legal-per-city'
 import { CITY_PATH, DistrictsList } from '@services/districts/districts-list'

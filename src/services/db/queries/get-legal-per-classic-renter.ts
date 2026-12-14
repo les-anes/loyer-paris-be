@@ -30,5 +30,5 @@ export async function getLegalPerClassicRenterData(
   return (await Rent.find(filter, {
     isLegal: 1,
     renter: 1,
-  }).lean()) as { isLegal: boolean; renter: string }[]
+  })) as unknown as { isLegal: boolean; renter: string }[]
 }

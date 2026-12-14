@@ -7,15 +7,31 @@ import {
 } from '@interfaces/paris'
 import { AvailableMainCities } from '@services/city-config/main-cities'
 import { FilterParent } from '@services/filters/encadrement-filter/filter-parent'
+import { Cache, Duration, Effect } from 'effect'
 import * as fs from 'fs'
 import * as path from 'path'
-import { Memoize } from 'typescript-memoize'
 
 const mappingQuartierZoneParisJson: ParisQuartierItem[] = JSON.parse(
   fs.readFileSync(
     path.join('json-data/encadrements_paris_quartiers.json'),
     'utf8',
   ),
+)
+
+// Remplace @Memoize() : le filtrage par quartiers est gardé 24 h par clé.
+const parisZonesCache = Effect.runSync(
+  Cache.make<string, ParisQuartierItem[]>({
+    capacity: 256,
+    timeToLive: Duration.hours(24),
+    lookup: (key) => {
+      const quartiersMatched = JSON.parse(key) as number[]
+      return Effect.succeed(
+        mappingQuartierZoneParisJson.filter((zoneRent) =>
+          quartiersMatched.includes(zoneRent.id_quartier),
+        ),
+      )
+    },
+  }),
 )
 
 export class ParisFilter extends FilterParent {
@@ -118,17 +134,16 @@ export class ParisFilter extends FilterParent {
       })
   }
 
-  @Memoize()
   private getParisZones(districtsMatched: Zone[]): ParisQuartierItem[] {
     if (!districtsMatched?.length) {
       return []
     }
 
-    const quartiersMatched = districtsMatched.map(
-      (district) => (district.properties as ParisDistrictItemProperties).c_qu,
+    const key = JSON.stringify(
+      districtsMatched.map(
+        (district) => (district.properties as ParisDistrictItemProperties).c_qu,
+      ),
     )
-    return mappingQuartierZoneParisJson.filter((zoneRent) => {
-      return quartiersMatched.includes(zoneRent.id_quartier)
-    })
+    return Effect.runSync(Cache.get(parisZonesCache, key))
   }
 }

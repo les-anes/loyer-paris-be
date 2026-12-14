@@ -38,7 +38,7 @@ export class SaveRentService {
   }
 
   async save(): Promise<void> {
-    const rent = new Rent({
+    const rent = {
       id: this.adToSave.id,
       url: this.adToSave.url,
       website: this.adToSave.website,
@@ -50,6 +50,8 @@ export class SaveRentService {
       city: this.adToSave.city,
       mainCity: this.adToSave.mainCity,
       district: this.adToSave.district,
+      createdAt: new Date(),
+      lastSeen: new Date(),
       ...this.saveIfNotNull('dpe'),
       ...this.saveIfNotNull('rentComplement'),
       ...this.saveIfNotFalse('isFake'),
@@ -63,12 +65,12 @@ export class SaveRentService {
       ...this.saveIfNotNull('roomCount'),
       ...this.saveIfNotEmpty('stations'),
       ...this.saveIfNotEmpty('yearBuilt'),
-    })
+    }
 
     PrettyLog.call('saving ad')
 
     try {
-      await rent.save()
+      await Rent.insertOne(rent)
       PrettyLog.call('ad saved', 'green')
     } catch (err) {
       if (err.code === 11000) {
