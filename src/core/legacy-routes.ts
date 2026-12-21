@@ -16,6 +16,7 @@ import {
   zones,
 } from '@services/city-config/city-selectors'
 import { AvailableMainCities } from '@services/city-config/main-cities'
+import { ERROR_CODE } from '@services/api/errors'
 import { queryParamValidator } from '@services/api/validations'
 import { AddressService } from '@services/diggers/address-service'
 import { DistrictsList } from '@services/districts/districts-list'
@@ -99,7 +100,7 @@ const getAddresses: LegacyHandler = async (req, res) => {
   const mainCity = req.params.city as AvailableMainCities
   const city = queryParamValidator(req.query.city as string) as AvailableCities
   const addressQuery = queryParamValidator(req.query.q as string)
-  if (!city) {
+  if (!city || !addressQuery) {
     res.status(403).send('missing params' as never)
     return
   }
@@ -110,8 +111,15 @@ const getAddresses: LegacyHandler = async (req, res) => {
   let data: DataGouvAddressItem[] = []
   try {
     data = await AddressService.getAddresses(city, addressQuery)
-  } catch {
-    res.json(data)
+  } catch (e) {
+    // Fail closed : une panne/dérive du geocodeur n'est jamais un 200 []
+    // silencieux (indistinguable d'un « no match »).
+    const err = e as { error?: string; msg?: string }
+    const status = err?.error === ERROR_CODE.ApiAdresseError ? 502 : 500
+    res.status(status).json({
+      error: err?.error ?? ERROR_CODE.Other,
+      msg: err?.msg ?? 'address lookup failed',
+    })
     return
   }
   if (isFake(mainCity)) {

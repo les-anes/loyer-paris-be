@@ -1,5 +1,6 @@
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
+import { ERROR_CODE } from '@services/api/errors'
 import { closeDbConnections } from '@test-utils/website-test-harness'
 import { LegacyRoutes } from '../legacy-routes'
 
@@ -186,6 +187,32 @@ describe('Routes publiques legacy portées dans src/core (mêmes routes/statuts/
       '/districts/address/paris?city=paris&q=rue%20de',
     )
     expect(status).toBe(200)
+  })
+  it('GET /districts/address/paris — geocodeur en panne -> 502 (jamais 200 [])', async () => {
+    const { AddressService } = await import('@services/diggers/address-service')
+    vi.mocked(AddressService.getAddresses).mockRejectedValueOnce(
+      Object.assign(new Error('upstream 504'), {
+        error: ERROR_CODE.ApiAdresseError,
+        msg: 'upstream 504',
+        status: 504,
+      }),
+    )
+    const res = await get('/districts/address/paris?city=paris&q=rue%20de')
+    expect(res.status).toBe(502)
+    expect(res.body).toMatchObject({ error: ERROR_CODE.ApiAdresseError })
+  })
+  it('GET /districts/address/paris — erreur inattendue -> 500', async () => {
+    const { AddressService } = await import('@services/diggers/address-service')
+    vi.mocked(AddressService.getAddresses).mockRejectedValueOnce(
+      new TypeError('boom'),
+    )
+    const res = await get('/districts/address/paris?city=paris&q=rue%20de')
+    expect(res.status).toBe(500)
+  })
+  it('GET /districts/address/paris sans q -> 403 missing params', async () => {
+    const res = await get('/districts/address/paris?city=paris')
+    expect(res.status).toBe(403)
+    expect(res.body).toBe('missing params')
   })
   it('GET /stats/need-captcha -> 200 false', async () => {
     expect(await get('/stats/need-captcha')).toEqual({

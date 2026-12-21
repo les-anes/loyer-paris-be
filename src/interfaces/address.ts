@@ -5,15 +5,15 @@ export interface DataGouvAddressItem {
     coordinates: [number, number]
   }
   properties: {
-    label: string //'16 Boulevard Voltaire 75011 Paris'
-    score: number // 0.776382337662338
+    label: string // '16 Boulevard Voltaire, 75011 Paris'
+    score: number // 1
     housenumber: string // '16'
-    id: string // '75111_9907_00016'
+    id: string // '75056_Boulevard_Voltaire_16'
     name: string // '16 Boulevard Voltaire'
     postcode: string // '75011'
-    citycode: string // '75111'
-    x: number // 653561.11
-    y: number // 6863009.07
+    citycode: string // '75056'
+    x: number // 2.366977 (WGS84, degrés — ex-Lambert-93 : 653561.11)
+    y: number // 48.865437 (WGS84, degrés — ex-Lambert-93 : 6863009.07)
     city: string // 'Paris'
     street: string // 'Boulevard Voltaire'
   }
