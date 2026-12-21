@@ -155,8 +155,10 @@ export class AddressService {
   }
 
   private getCoordinate(blurry = false): Coordinate {
+    // != null et non truthy : 0 est une coordonnée valide (LPB-3 finding 5),
+    // seul null/undefined écarte la position fournie par l'annonce.
     const coordinatesFromAd =
-      this.ad.coord?.lng && this.ad.coord?.lat
+      this.ad.coord?.lng != null && this.ad.coord?.lat != null
         ? {
             lng: this.ad.coord.lng,
             lat: this.ad.coord.lat,

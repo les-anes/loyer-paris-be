@@ -98,6 +98,45 @@ describe('AddressService.getAddress — du texte à l’adresse', () => {
     })
   })
 
+  // LPB-3 (finding 5) : `ad.coord?.lng && ad.coord?.lat` traitait 0 comme
+  // absent (falsy) -> coordonnées (0,0) silencieusement jetées. Désormais
+  // seul null/undefined écarte la coordonnée.
+  it.each([
+    [{ lng: 0, lat: 0 }],
+    [{ lng: 0, lat: 48.85 }],
+    [{ lng: 2.35, lat: 0 }],
+  ])(
+    'préserve les coordonnées fournies par l’annonce %j (zéro inclus)',
+    async (coord) => {
+      stubCompleted([result({ streetNumber: '' })])
+
+      const service = new AddressService(
+        'paris',
+        '75011',
+        ad({ address: '16 rue de la roquette', coord }),
+      )
+      const [, coordinates] = await service.getAddress()
+
+      expect(coordinates).toEqual(coord)
+    },
+  )
+
+  it('ignore toujours des coordonnées partiellement nulles', async () => {
+    stubCompleted([result({ streetNumber: '' })])
+
+    const service = new AddressService(
+      'paris',
+      '75011',
+      ad({
+        address: '16 rue de la roquette',
+        coord: { lng: null, lat: 48.85 } as never,
+      }),
+    )
+    const [, coordinates] = await service.getAddress()
+
+    expect(coordinates).toBeNull()
+  })
+
   it('se rabat sur le titre quand l’adresse ne donne rien', async () => {
     const spy = stubCompleted([])
     spy.mockResolvedValueOnce([]).mockResolvedValueOnce([result()])
