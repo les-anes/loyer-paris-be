@@ -22,11 +22,14 @@ Son contrat devient **fail closed** :
   (1s, 2s, 4s, 8s) puis `GeocoderUnavailable` ;
 - 504 → échec immédiat sans retry.
 
-Le schéma `Completion` est resserré sur la forme réelle relevée en live sur
-data.geopf.fr (WGS84 degrés) : `status`, `results` et tous les champs d'item
-(`fulltext`, `x`, `y`, `street`, `zipcode`, `city`) sont **requis**. Une dérive
-de forme (ex. `zipcode` absent) fait donc échouer le décodage au point
-d'étranglement au lieu d'être absorbée en aval.
+Le schéma `Completion` reflète la forme réelle relevée en live sur
+data.geopf.fr (WGS84 degrés), **avec sa variance par `kind`** : `status`,
+`results` et, par item, `fulltext`/`x`/`y` sont requis ; `street`,
+`zipcode`, `city` sont optionnels car les items `kind: "locality"` (ex.
+« Place Henri, 69003 Lyon ») n'ont pas de clé `street`. `toItems` retombe
+sur le `fulltext` pour `name`/`id` quand `street` est absent. Seule une
+structure illisible (enveloppe sans `status` lisible, `results` non tableau,
+item sans `fulltext`/`x`/`y`) est une dérive → `GeocoderUnavailable`.
 
 Appelants alignés :
 
@@ -46,7 +49,13 @@ Appelants alignés :
   historiquement puis a été perdu), variantes accentuées (`allée`, `cité`),
   flag `i` (texte brut capitalisé : « 16 Rue de la Roquette » ne matchait
   pas) et `\p{L}` + flag `u` (caractères accentués dans le nom de voie).
-  Sans match, le géocodage n'était jamais tenté.
+  Sans match, le géocodage n'était jamais tenté. **Gardes anti-prose**
+  (review round 2, F6) : frontières de mot Unicode (`(?<![\p{L}])` /
+  `(?![\p{L}\p{N}_])` — `\b` ASCII casserait « allée »/« cité ») et
+  lookbehinds/lookaheads sur les types ambigus pour que « sur place »,
+  « manque de place », « place de parking », « en route », « au/aux/en
+  cours », « chemin de fer », « cheminement » ne déclenchent aucun appel
+  geocodeur ; « ruelle » devient un type explicite.
 
 ## Options considérées
 
@@ -56,9 +65,10 @@ Appelants alignés :
 - **Corriger chaque appelant séparément** (rejeté) : la dérive serait absorbée
   différemment selon les chemins ; un seul point d'étranglement fail closed
   couvre tous les courants et futurs appelants.
-- **Laisser `zipcode` optionnel dans le schéma** (rejeté) : c'était la porte
-  d'entrée du drop silencieux de tous les candidats par le filtre code postal
-  de `digForAddressInText`.
+- **Exiger `street`/`zipcode`/`city` sur chaque item** (rejeté en review
+  round 2, F4) : les items `kind: "locality"` n'ont pas de `street` en
+  live ; les exiger transformait des réponses légitimes en 502. Restent
+  requis : `fulltext`/`x`/`y` (présents sur tous les kinds observés).
 - **Supprimer le repli code postal de `dig.ts`** (rejeté) : contrat existant
   couvert par `address-api-fallback.test.ts`, dégradation tracée ; hors scope
   du bug « [] silencieux ».
