@@ -50,7 +50,12 @@ export abstract class FilterParent {
   async find(): Promise<FilteredResult> {
     const rentList = await this.filter()
 
-    // Get the worst case scenario
+    // Pire cas ASSUMÉ (décision métier, LPB-3 finding 3 — wontfix, ADR 0004) :
+    // quand plusieurs barèmes correspondent (zone incertaine), on retient le
+    // maxPrice le PLUS ÉLEVÉ. Une annonce n'est déclarée illégale que si son
+    // loyer dépasse même le barème le plus permissif applicable : bénéfice du
+    // doute à l'annonceur, pour ne pas l'accuser à tort (name & shame).
+    // Ne pas passer au MIN (barème le plus restrictif) sans décision métier.
     const worstCase = rentList.length
       ? rentList.reduce((prev, current) =>
           prev.maxPrice > current.maxPrice ? prev : current,
