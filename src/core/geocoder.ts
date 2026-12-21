@@ -15,9 +15,11 @@ import { GeocoderUnavailable } from './errors'
 const Envelope = Schema.Struct({ status: Schema.String })
 
 /**
- * Forme de production relevée sur data.geopf.fr (WGS84 degrés) : `status`,
- * `results` et tous les champs d'item sont requis. Toute dérive de forme
- * (champ absent, type inattendu) fait échouer le décodage → fail closed.
+ * Forme de production relevée sur data.geopf.fr (WGS84 degrés), avec sa
+ * variance par `kind` : `fulltext`, `x`, `y` sont toujours présents ;
+ * `street` est absent des items `kind: "locality"` (ex. « Place Henri,
+ * 69003 Lyon »), `zipcode`/`city` restent optionnels. Seule l'absence de
+ * `fulltext`/`x`/`y` ou une structure illisible est une dérive → fail closed.
  */
 const Completion = Schema.Struct({
   status: Schema.String,
@@ -26,9 +28,9 @@ const Completion = Schema.Struct({
       fulltext: Schema.String,
       x: Schema.Number,
       y: Schema.Number,
-      street: Schema.String,
-      zipcode: Schema.String,
-      city: Schema.String,
+      street: Schema.optional(Schema.String),
+      zipcode: Schema.optional(Schema.String),
+      city: Schema.optional(Schema.String),
     }),
   ),
 })
@@ -74,6 +76,9 @@ const toItems = (
 ): DataGouvAddressItem[] =>
   results.map((r) => {
     const housenumber = r.fulltext.match(/^\d+/)?.[0] ?? ''
+    // kind "locality" : pas de street — on retombe sur le fulltext pour
+    // le nom et l'id, sans planter ni perdre l'item silencieusement.
+    const streetName = r.street ?? r.fulltext
     return {
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [r.x, r.y] },
@@ -81,8 +86,10 @@ const toItems = (
         label: r.fulltext,
         score: 1,
         housenumber,
-        id: `${citycode}_${r.street.replace(/\s+/g, '_')}_${housenumber || '00000'}`,
-        name: `${housenumber ? housenumber + ' ' : ''}${r.street}`,
+        id: `${citycode}_${streetName.replace(/\s+/g, '_')}_${housenumber || '00000'}`,
+        name: r.street
+          ? `${housenumber ? housenumber + ' ' : ''}${r.street}`
+          : r.fulltext,
         postcode: r.zipcode,
         citycode,
         x: r.x,

@@ -161,6 +161,21 @@ describe('AddressService.getAddress — du texte à l’adresse', () => {
     expect(spy).toHaveBeenCalled()
   })
 
+  it.each([
+    // Revue round 2 (F6) : du texte courant ne doit déclencher
+    // aucun appel geocodeur (sinon le fail closed casse le dig).
+    ['Visite possible sur place, au cours de la semaine'],
+    ['cheminement vers le métro facile'],
+    ['appartement traversant avec place de parking'],
+  ])('ne tente pas le géocodage sur « %s »', async (description) => {
+    const spy = stubCompleted([result()])
+
+    const service = new AddressService('paris', '75011', ad({ description }))
+    await expect(service.getAddress()).resolves.toEqual([null, null, null])
+
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('retient le meilleur score parmi les candidats', async () => {
     stubCompleted([
       result({

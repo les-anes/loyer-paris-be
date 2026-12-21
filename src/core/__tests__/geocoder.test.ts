@@ -24,6 +24,20 @@ const geopf = (results: unknown[] = [geopfResult]) => ({
   results,
 })
 
+/** Item kind "locality" relevé en live : pas de clé street. */
+const geopfLocality = {
+  x: 4.880911,
+  y: 45.748153,
+  country: 'StreetAddress',
+  city: 'Lyon',
+  oldcity: '',
+  kind: 'locality',
+  zipcode: '69003',
+  metropole: true,
+  fulltext: 'Place Henri, 69003 Lyon',
+  classification: 7,
+}
+
 /** HttpClient factice : rejoue les réponses dans l'ordre, compte les appels. */
 const setup = (responses: Array<{ status: number; body?: unknown }>) => {
   let calls = 0
@@ -104,12 +118,19 @@ const rows: Row[] = [
     expect: { unavailable: null },
   },
   {
-    state: 'dérive, zipcode absent d’un item : GeocoderUnavailable',
+    state: 'item locality sans street : traduit, pas une dérive (F4)',
+    query: 'place henri lyon',
+    responses: [{ status: 200, body: geopf([geopfLocality]) }],
+    calls: 1,
+    expect: { items: true },
+  },
+  {
+    state: 'dérive, item sans coordonnées x/y : GeocoderUnavailable',
     query: '16 boulevard voltaire',
     responses: [
       {
         status: 200,
-        body: geopf([{ ...geopfResult, zipcode: undefined }]),
+        body: geopf([{ fulltext: 'Sans coords', street: 'Rue X' }]),
       },
     ],
     calls: 1,
@@ -217,6 +238,18 @@ describe('Geocoder.complete — traduction de la réponse geopf', () => {
       y: 48.865437,
       city: 'Paris',
       street: 'Boulevard Voltaire',
+    })
+  })
+
+  it('traduit un item locality sans street (fallback fulltext, F4)', async () => {
+    const t = setup([{ status: 200, body: geopf([geopfLocality]) }])
+    const [item] = await run(t, t.complete('place henri lyon'))
+    expect(item.geometry.coordinates).toEqual([4.880911, 45.748153])
+    expect(item.properties).toMatchObject({
+      label: 'Place Henri, 69003 Lyon',
+      name: 'Place Henri, 69003 Lyon',
+      postcode: '69003',
+      city: 'Lyon',
     })
   })
 })
