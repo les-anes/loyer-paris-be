@@ -116,11 +116,29 @@ const rows: Row[] = [
     expect: { unavailable: null },
   },
   {
-    state: 'statut amont ≠ OK : GeocoderUnavailable',
+    state: 'statut amont ≠ OK : retry puis GeocoderUnavailable',
     query: '16 boulevard voltaire',
     responses: [{ status: 200, body: { status: 'ERROR', results: [] } }],
-    calls: 1,
+    calls: 5,
+    advance: ['1 second', '2 seconds', '4 seconds', '8 seconds'],
     expect: { unavailable: null },
+  },
+  {
+    state: 'statut amont Error transitoire puis succès : retry puis items',
+    query: '16 boulevard voltaire',
+    responses: [
+      {
+        status: 200,
+        body: {
+          status: 'Error',
+          error: 'The request is taking too long to complete',
+        },
+      },
+      { status: 200, body: geopf() },
+    ],
+    calls: 2,
+    advance: ['1 second'],
+    expect: { items: true },
   },
   {
     state: '504 : échec immédiat, sans retry',
@@ -199,6 +217,59 @@ describe('Geocoder.complete — traduction de la réponse geopf', () => {
       y: 48.865437,
       city: 'Paris',
       street: 'Boulevard Voltaire',
+    })
+  })
+})
+
+describe('Geocoder.complete — transitoire amont vs dérive de forme', () => {
+  const failing = async (
+    responses: Array<{ status: number; body?: unknown }>,
+    advance: string[],
+  ) => {
+    const t = setup(responses)
+    const error = await run(
+      t,
+      Effect.gen(function* () {
+        const f = yield* Effect.forkChild(t.complete('16 boulevard voltaire'))
+        for (const step of advance) yield* TestClock.adjust(step)
+        return yield* Fiber.join(f)
+      }),
+    ).then(
+      () => null,
+      (e: unknown) => e,
+    )
+    return { error, calls: t.calls() }
+  }
+
+  it('statut amont ≠ OK : msg « upstream status », retenté puis échec', async () => {
+    const { error, calls } = await failing(
+      [
+        {
+          status: 200,
+          body: {
+            status: 'Error',
+            error: 'The request is taking too long to complete',
+          },
+        },
+      ],
+      ['1 second', '2 seconds', '4 seconds', '8 seconds'],
+    )
+    expect(calls).toBe(5)
+    expect(error).toMatchObject({
+      _tag: 'GeocoderUnavailable',
+      msg: 'geocoder upstream status Error',
+    })
+  })
+
+  it('dérive de forme : msg « schema drift », aucun retry', async () => {
+    const { error, calls } = await failing(
+      [{ status: 200, body: { status: 'OK', results: 'nope' } }],
+      [],
+    )
+    expect(calls).toBe(1)
+    expect(error).toMatchObject({
+      _tag: 'GeocoderUnavailable',
+      msg: 'geocoder response unreadable (schema drift)',
     })
   })
 })
