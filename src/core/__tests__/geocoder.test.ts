@@ -4,18 +4,39 @@ import { TestClock } from 'effect/testing'
 import { ConfigProvider } from 'effect'
 import { Geocoder } from '../geocoder'
 
-const geopf = (
-  results: unknown[] = [
-    {
-      x: 653561.11,
-      y: 6863009.07,
-      city: 'Paris',
-      zipcode: '75011',
-      street: 'Boulevard Voltaire',
-      fulltext: '16 Boulevard Voltaire 75011 Paris',
-    },
-  ],
-) => ({ status: 'OK', results })
+/** Forme réelle de l'API data.geopf.fr (relevé live, WGS84 degrés). */
+const geopfResult = {
+  x: 2.366977,
+  y: 48.865437,
+  country: 'StreetAddress',
+  city: 'Paris',
+  oldcity: '',
+  kind: 'housenumber',
+  zipcode: '75011',
+  street: 'Boulevard Voltaire',
+  metropole: true,
+  fulltext: '16 Boulevard Voltaire, 75011 Paris',
+  classification: 7,
+}
+
+const geopf = (results: unknown[] = [geopfResult]) => ({
+  status: 'OK',
+  results,
+})
+
+/** Item kind "locality" relevé en live : pas de clé street. */
+const geopfLocality = {
+  x: 4.880911,
+  y: 45.748153,
+  country: 'StreetAddress',
+  city: 'Lyon',
+  oldcity: '',
+  kind: 'locality',
+  zipcode: '69003',
+  metropole: true,
+  fulltext: 'Place Henri, 69003 Lyon',
+  classification: 7,
+}
 
 /** HttpClient factice : rejoue les réponses dans l'ordre, compte les appels. */
 const setup = (responses: Array<{ status: number; body?: unknown }>) => {
@@ -44,54 +65,244 @@ const run = <A, E>(
   e: Effect.Effect<A, E, Geocoder | TestClock.TestClock>,
 ) => Effect.runPromise(e.pipe(Effect.provide(t.layer)) as Effect.Effect<A, E>)
 
-describe('Geocoder.complete — contrat', () => {
-  it('n’appelle pas l’API pour une requête trop courte', async () => {
-    const t = setup([{ status: 200, body: geopf() }])
-    await expect(run(t, t.complete('rue'))).resolves.toEqual([])
-    expect(t.calls()).toBe(0)
-  })
+type Row = {
+  state: string
+  query: string
+  responses: Array<{ status: number; body?: unknown }>
+  calls: number
+  advance?: string[]
+  expect: { items: true } | { empty: true } | { unavailable: number | null }
+}
 
-  it('traduit la réponse geopf en item interne', async () => {
+const rows: Row[] = [
+  {
+    state: 'requête < 4 car. : [] sans appel HTTP',
+    query: 'rue',
+    responses: [{ status: 200, body: geopf() }],
+    calls: 0,
+    expect: { empty: true },
+  },
+  {
+    state: 'requête vide : [] sans appel HTTP',
+    query: '',
+    responses: [{ status: 200, body: geopf() }],
+    calls: 0,
+    expect: { empty: true },
+  },
+  {
+    state: 'réponse valide WGS84 : items traduits',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 200, body: geopf() }],
+    calls: 1,
+    expect: { items: true },
+  },
+  {
+    state: 'aucun résultat (status OK, results []) : [] légitime',
+    query: 'zzzz qqqq',
+    responses: [{ status: 200, body: { status: 'OK', results: [] } }],
+    calls: 1,
+    expect: { empty: true },
+  },
+  {
+    state: 'corps illisible : GeocoderUnavailable (fail closed)',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 200, body: { results: 'nope' } }],
+    calls: 1,
+    expect: { unavailable: null },
+  },
+  {
+    state: 'dérive, clé results absente : GeocoderUnavailable',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 200, body: { status: 'OK' } }],
+    calls: 1,
+    expect: { unavailable: null },
+  },
+  {
+    state: 'item locality sans street : traduit, pas une dérive (F4)',
+    query: 'place henri lyon',
+    responses: [{ status: 200, body: geopf([geopfLocality]) }],
+    calls: 1,
+    expect: { items: true },
+  },
+  {
+    state: 'dérive, item sans coordonnées x/y : GeocoderUnavailable',
+    query: '16 boulevard voltaire',
+    responses: [
+      {
+        status: 200,
+        body: geopf([{ fulltext: 'Sans coords', street: 'Rue X' }]),
+      },
+    ],
+    calls: 1,
+    expect: { unavailable: null },
+  },
+  {
+    state: 'statut amont ≠ OK : retry puis GeocoderUnavailable',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 200, body: { status: 'ERROR', results: [] } }],
+    calls: 5,
+    advance: ['1 second', '2 seconds', '4 seconds', '8 seconds'],
+    expect: { unavailable: null },
+  },
+  {
+    state: 'statut amont Error transitoire puis succès : retry puis items',
+    query: '16 boulevard voltaire',
+    responses: [
+      {
+        status: 200,
+        body: {
+          status: 'Error',
+          error: 'The request is taking too long to complete',
+        },
+      },
+      { status: 200, body: geopf() },
+    ],
+    calls: 2,
+    advance: ['1 second'],
+    expect: { items: true },
+  },
+  {
+    state: '504 : échec immédiat, sans retry',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 504 }],
+    calls: 1,
+    expect: { unavailable: 504 },
+  },
+  {
+    state: '500 puis succès : retry puis items',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 500 }, { status: 200, body: geopf() }],
+    calls: 2,
+    advance: ['1 second'],
+    expect: { items: true },
+  },
+  {
+    state: 'retries épuisés (500) : GeocoderUnavailable',
+    query: '16 boulevard voltaire',
+    responses: [{ status: 500 }],
+    calls: 5,
+    advance: ['1 second', '2 seconds', '4 seconds', '8 seconds'],
+    expect: { unavailable: null },
+  },
+]
+
+describe('Geocoder.complete — contrat (table des états)', () => {
+  it.each(rows)('$state', async (row) => {
+    const t = setup(row.responses)
+    const outcome = await run(
+      t,
+      Effect.gen(function* () {
+        const f = yield* Effect.forkChild(t.complete(row.query))
+        for (const step of row.advance ?? []) yield* TestClock.adjust(step)
+        return yield* Fiber.join(f)
+      }),
+    ).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    )
+
+    expect(t.calls()).toBe(row.calls)
+
+    if ('unavailable' in row.expect) {
+      expect(outcome.ok).toBe(false)
+      if (!outcome.ok) {
+        expect(outcome.error).toMatchObject({ _tag: 'GeocoderUnavailable' })
+        if (row.expect.unavailable != null) {
+          expect(outcome.error).toMatchObject({
+            status: row.expect.unavailable,
+          })
+        }
+      }
+    } else if ('empty' in row.expect) {
+      expect(outcome).toEqual({ ok: true, value: [] })
+    } else {
+      expect(outcome.ok).toBe(true)
+      if (outcome.ok) expect(outcome.value).toHaveLength(1)
+    }
+  })
+})
+
+describe('Geocoder.complete — traduction de la réponse geopf', () => {
+  it('traduit la réponse WGS84 en item interne', async () => {
     const t = setup([{ status: 200, body: geopf() }])
     const [item] = await run(t, t.complete('16 boulevard voltaire'))
+    expect(item.geometry.coordinates).toEqual([2.366977, 48.865437])
     expect(item.properties).toMatchObject({
+      label: '16 Boulevard Voltaire, 75011 Paris',
       housenumber: '16',
       name: '16 Boulevard Voltaire',
       id: '75056_Boulevard_Voltaire_16',
       postcode: '75011',
       citycode: '75056',
+      x: 2.366977,
+      y: 48.865437,
+      city: 'Paris',
+      street: 'Boulevard Voltaire',
     })
   })
 
-  it('renvoie [] quand la réponse est méconnaissable', async () => {
-    const t = setup([{ status: 200, body: { results: 'nope' } }])
-    await expect(run(t, t.complete('16 boulevard voltaire'))).resolves.toEqual(
-      [],
-    )
-  })
-
-  it('échoue tout de suite sur 504, sans réessayer', async () => {
-    const t = setup([{ status: 504 }])
-    await expect(
-      run(t, t.complete('16 boulevard voltaire')),
-    ).rejects.toMatchObject({
-      _tag: 'GeocoderUnavailable',
-      status: 504,
+  it('traduit un item locality sans street (fallback fulltext, F4)', async () => {
+    const t = setup([{ status: 200, body: geopf([geopfLocality]) }])
+    const [item] = await run(t, t.complete('place henri lyon'))
+    expect(item.geometry.coordinates).toEqual([4.880911, 45.748153])
+    expect(item.properties).toMatchObject({
+      label: 'Place Henri, 69003 Lyon',
+      name: 'Place Henri, 69003 Lyon',
+      postcode: '69003',
+      city: 'Lyon',
     })
-    expect(t.calls()).toBe(1)
   })
+})
 
-  it('réessaie après une erreur passagère puis répond', async () => {
-    const t = setup([{ status: 500 }, { status: 200, body: geopf() }])
-    const items = await run(
+describe('Geocoder.complete — transitoire amont vs dérive de forme', () => {
+  const failing = async (
+    responses: Array<{ status: number; body?: unknown }>,
+    advance: string[],
+  ) => {
+    const t = setup(responses)
+    const error = await run(
       t,
       Effect.gen(function* () {
         const f = yield* Effect.forkChild(t.complete('16 boulevard voltaire'))
-        yield* TestClock.adjust('1 second')
+        for (const step of advance) yield* TestClock.adjust(step)
         return yield* Fiber.join(f)
       }),
+    ).then(
+      () => null,
+      (e: unknown) => e,
     )
-    expect(items).toHaveLength(1)
-    expect(t.calls()).toBe(2)
+    return { error, calls: t.calls() }
+  }
+
+  it('statut amont ≠ OK : msg « upstream status », retenté puis échec', async () => {
+    const { error, calls } = await failing(
+      [
+        {
+          status: 200,
+          body: {
+            status: 'Error',
+            error: 'The request is taking too long to complete',
+          },
+        },
+      ],
+      ['1 second', '2 seconds', '4 seconds', '8 seconds'],
+    )
+    expect(calls).toBe(5)
+    expect(error).toMatchObject({
+      _tag: 'GeocoderUnavailable',
+      msg: 'geocoder upstream status Error',
+    })
+  })
+
+  it('dérive de forme : msg « schema drift », aucun retry', async () => {
+    const { error, calls } = await failing(
+      [{ status: 200, body: { status: 'OK', results: 'nope' } }],
+      [],
+    )
+    expect(calls).toBe(1)
+    expect(error).toMatchObject({
+      _tag: 'GeocoderUnavailable',
+      msg: 'geocoder response unreadable (schema drift)',
+    })
   })
 })

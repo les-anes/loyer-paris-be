@@ -121,7 +121,8 @@ export class AddressService {
     }[]
   > {
     if (!query) {
-      return null
+      // [] et non null : les appelants font .flat().filter(r => r.item…)
+      return []
     }
 
     const result: DataGouvAddressItem[] = await AddressService.getAddresses(

@@ -1,7 +1,13 @@
 export const regexString = (value: string): RegExp => {
   const regex = {
+    // Frontières de mot Unicode ((?<![\p{L}]) / (?![\p{L}\p{N}_]) — \b ASCII
+    // casserait « allée »/« cité ») + gardes anti-prose sur les types
+    // ambigus : « sur place », « manque de place », « place de parking »,
+    // « en route », « au/aux/en cours », « chemin de fer » ne doivent pas
+    // déclencher de géocodage. « ruelle » est explicite (avant : match
+    // accidentel via rue+lle).
     address:
-      /([0-9]+,?)? ?((bis|b|ter),?)?(rue|avenue|passage|boulevard|faubourg|allee|quai|impasse|square|bd|cite) ?( ?[a-zA-Z'’-]+){0,4}/g,
+      /([0-9]+,?)? ?((bis|b|ter),?)? ?(?<![\p{L}])(?:rue|ruelle|avenue|passage|boulevard|faubourg|allee|allée|quai|impasse|square|bd|cite|cité|(?<!sur )(?<!de )(?<!en )place(?! de parking\b)|(?<!en )route|(?<!au )(?<!aux )(?<!en )(?<!dans le )(?<!dans les )cours|chemin(?! de fer\b))(?![\p{L}\p{N}_]) ?( ?[\p{L}'’-]+){0,4}/giu,
     roomCount: /([1-5]|un|deux|trois|quatre|cinq|six|sept)(?= ?(piece))/g,
     furnished: /(?<!(non-|non ))\bmeuble/g,
     nonFurnished: /(non-|non )\bmeuble/g,

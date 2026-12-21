@@ -124,6 +124,58 @@ describe('AddressService.getAddress — du texte à l’adresse', () => {
     await expect(service.getAddress()).resolves.toEqual([null, null, null])
   })
 
+  it('écarte un candidat sans code postal quand l’annonce en vise un', async () => {
+    stubCompleted([
+      {
+        ...result(),
+        item: {
+          ...result().item,
+          // State « postcode undefined » : le candidat ne peut pas être
+          // vérifié, on ne le retient pas (fail closed sur le matching).
+          postalCode: undefined as unknown as string,
+        },
+      },
+    ])
+
+    const service = new AddressService(
+      'paris',
+      '75011',
+      ad({ address: '16 rue de la roquette' }),
+    )
+    await expect(service.getAddress()).resolves.toEqual([null, null, null])
+  })
+
+  it.each([
+    ['place de la republique'],
+    ['5 chemin des vignes'],
+    ['3 cours de vincennes'],
+    ['8 route de paris'],
+    ['10 allée des lilas'],
+    ['16 Rue de la Roquette'],
+  ])('tente le géocodage pour « %s »', async (address) => {
+    const spy = stubCompleted([result()])
+
+    const service = new AddressService('paris', '75011', ad({ address }))
+    await service.getAddress()
+
+    expect(spy).toHaveBeenCalled()
+  })
+
+  it.each([
+    // Revue round 2 (F6) : du texte courant ne doit déclencher
+    // aucun appel geocodeur (sinon le fail closed casse le dig).
+    ['Visite possible sur place, au cours de la semaine'],
+    ['cheminement vers le métro facile'],
+    ['appartement traversant avec place de parking'],
+  ])('ne tente pas le géocodage sur « %s »', async (description) => {
+    const spy = stubCompleted([result()])
+
+    const service = new AddressService('paris', '75011', ad({ description }))
+    await expect(service.getAddress()).resolves.toEqual([null, null, null])
+
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('retient le meilleur score parmi les candidats', async () => {
     stubCompleted([
       result({
@@ -199,10 +251,12 @@ describe('AddressService.getAddressCompleted', () => {
     expect(coordinates).toEqual({ lng: 2.37, lat: 48.85 })
   })
 
-  it('ne demande rien pour une requête vide', async () => {
+  it('ne demande rien pour une requête vide et rend [] (pas null)', async () => {
     const spy = vi.spyOn(AddressService, 'getAddresses')
 
-    await expect(prototype.getAddressCompleted('paris', '')).resolves.toBeNull()
+    await expect(prototype.getAddressCompleted('paris', '')).resolves.toEqual(
+      [],
+    )
 
     expect(spy).not.toHaveBeenCalled()
   })
