@@ -55,7 +55,13 @@ Appelants alignés :
   lookbehinds/lookaheads sur les types ambigus pour que « sur place »,
   « manque de place », « place de parking », « en route », « au/aux/en
   cours », « chemin de fer », « cheminement » ne déclenchent aucun appel
-  geocodeur ; « ruelle » devient un type explicite.
+  geocodeur ; « ruelle » devient un type explicite. **Limites assumées**
+  (review round 3, F7) : les gardes sont heuristiques — des mentions
+  sémantiquement ambiguës (« la place du village », « le cours de
+  l'action ») matchent encore, car les bloquer casserait des formulations
+  d'adresse légitimes (« la place de la république », « le cours de
+  vincennes ») ; le filtre code postal et la blacklist `cleanup.address`
+  restent les filets en aval.
 
 ## Options considérées
 
