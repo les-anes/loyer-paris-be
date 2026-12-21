@@ -822,6 +822,21 @@ describe('ParisFilter — millésime, quartier et mise en forme', () => {
     expect(results).toEqual([])
   })
 
+  // LPB-3 (finding 2) : sans zone parisienne résolue, l'ancien code laissait
+  // passer tous les barèmes (isDistrictMatch -> true) puis plantait sur
+  // zones.find(...).nom_quartier (TypeError). Désormais : échec franc (null).
+  it.each<[string, ZoneDocument[]]>([
+    ['aucun quartier ne correspond', []],
+    [
+      'les quartiers matched sont absents de la table des zones',
+      [parisQuartier(99999)],
+    ],
+  ])('find() renvoie null sans planter : %s', async (_label, districts) => {
+    const filter = build([{}], in2024, districts)
+
+    await expect(filter.find()).resolves.toBeNull()
+  })
+
   it('met en forme le barème parisien', async () => {
     const [result] = await build([{ meuble_txt: 'meublé' }], in2024).filter()
 
