@@ -37,6 +37,37 @@ describe('getDateRangeFromYearBuilt', () => {
     expect(endIn2005.getDateRangeFromYearBuilt(yearBuilt)).toEqual(expected)
   })
 
+  // LPB-3 (finding 1) : les bornes des tranches ne doivent laisser aucun trou.
+  // Avant le correctif, 1946, 1971 (et 1991 en millésime 2005) ne tombait
+  // dans AUCUNE tranche -> dateRangeMatched() vide -> filtre année désactivé.
+  it.each([
+    [[1945], ['avant 1946']],
+    [[1946], ['1946-1970']],
+    [[1970], ['1946-1970']],
+    [[1971], ['1971-1990']],
+    [[1990], ['1971-1990']],
+    [[1991], ['1991-2005']],
+    [[2005], ['1991-2005']],
+    [[2006], ['apres 2005']],
+  ])(
+    'borne %j : une seule tranche, sans trou (millésime 2005)',
+    (yearBuilt, expected) => {
+      expect(endIn2005.getDateRangeFromYearBuilt(yearBuilt)).toEqual(expected)
+    },
+  )
+
+  it.each([
+    [[1946], ['1946-1970']],
+    [[1971], ['1971-1990']],
+    [[1990], ['1971-1990']],
+    [[1991], ['apres 1990']],
+  ])(
+    'borne %j : une seule tranche, sans trou (millésime 1990)',
+    (yearBuilt, expected) => {
+      expect(endIn1990.getDateRangeFromYearBuilt(yearBuilt)).toEqual(expected)
+    },
+  )
+
   it('une borne haute seule couvre tout l’avant', () => {
     expect(endIn2005.getDateRangeFromYearBuilt([null, 1946])).toEqual([
       'avant 1946',
