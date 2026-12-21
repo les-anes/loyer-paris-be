@@ -59,7 +59,9 @@ export class PostalCodeService {
     if (codes.length === 1) {
       regex = new RegExp(codes[0], 'gi')
     } else {
-      regex = new RegExp(`${startOfPostalCode}[0-9]{3}`, 'gi')
+      // \b des deux côtés : ne pas matcher « 75001 » dans « 175001 »
+      // (LPB-3 finding 6) — le code doit être une séquence isolée.
+      regex = new RegExp(`\\b${startOfPostalCode}[0-9]{3}\\b`, 'gi')
     }
 
     const match = text.match(regex)

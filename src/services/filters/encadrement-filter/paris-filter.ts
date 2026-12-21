@@ -43,9 +43,12 @@ export class ParisFilter extends FilterParent {
     rangeRent: ParisEncadrementItem,
   ): Promise<boolean> {
     const zones = this.getParisZones(districtsMatched)
+    // Sans zone résolue, on échoue franchement (false) comme FilterParent :
+    // laisser passer tous les barèmes faisait planter le .map() final sur
+    // zones.find(...).nom_quartier (TypeError) — LPB-3 finding 2.
     return zones?.length
       ? zones.some((zoneRent) => zoneRent.id_zone === rangeRent.id_zone)
-      : true
+      : false
   }
 
   protected async isRoomCountMatch(

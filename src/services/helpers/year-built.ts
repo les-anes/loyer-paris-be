@@ -43,8 +43,10 @@ export class YearBuiltService {
     const possibleYearsBuilt: number[] =
       yearBuilt.length === 2
         ? yearBuilt[0] === null
-          ? Array.from(
-              { length: yearBuilt[1] - oldestYear + 1 },
+          ? // « avant X » : les années strictement avant X (X appartient à
+            // la tranche suivante, borne basse inclusive — voir plus bas).
+            Array.from(
+              { length: Math.max(yearBuilt[1] - oldestYear, 0) },
               (v, k) => oldestYear + k,
             )
           : yearBuilt[1] === null
@@ -69,7 +71,10 @@ export class YearBuiltService {
         } else if (universalRangeTime[1] === null) {
           return yb > +universalRangeTime[0]
         } else {
-          return universalRangeTime[0] < yb && +universalRangeTime[1] >= yb
+          // Tranche fermée [A, B] : bornes inclusives des deux côtés, sinon
+          // les années charnières (1946, 1971, 1991) ne tombent dans aucune
+          // tranche et le filtre année se retrouve silencieusement désactivé.
+          return universalRangeTime[0] <= yb && +universalRangeTime[1] >= yb
         }
       })
     })

@@ -61,6 +61,18 @@ describe('PostalCodeService.getPostalCode — lecture du texte', () => {
     expect(paris.getPostalCode(ad({ cityLabel: 'paris 69001' }))).toBeNull()
   })
 
+  // LPB-3 (finding 6) : l'ancienne regex /75[0-9]{3}/gi matchait « 75001 »
+  // à l'intérieur de « 175001 » (pas de frontière de mot). Désormais les
+  // bornes \b imposent un code isolé.
+  it.each([
+    ['175001', null],
+    ['tel 0175001122', null],
+    ['paris 75001', '75001'],
+    ['75001', '75001'],
+  ])('ne lit pas un code embarqué dans « %s » -> %s', (cityLabel, expected) => {
+    expect(paris.getPostalCode(ad({ cityLabel }))).toBe(expected)
+  })
+
   it('renvoie null quand rien ne ressemble à un code', () => {
     expect(paris.getPostalCode(ad({ cityLabel: 'paris' }))).toBeNull()
   })
