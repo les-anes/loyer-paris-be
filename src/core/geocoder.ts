@@ -6,23 +6,27 @@ import { AvailableCities } from '@services/city-config/classic-cities'
 import { AppConfig } from './config'
 import { GeocoderUnavailable } from './errors'
 
+/**
+ * Forme de production relevée sur data.geopf.fr (WGS84 degrés) : `status`,
+ * `results` et tous les champs d'item sont requis. Toute dérive de forme
+ * (champ absent, type inattendu) fait échouer le décodage → fail closed.
+ */
 const Completion = Schema.Struct({
-  results: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        fulltext: Schema.String,
-        x: Schema.Number,
-        y: Schema.Number,
-        street: Schema.optional(Schema.String),
-        zipcode: Schema.optional(Schema.String),
-        city: Schema.optional(Schema.String),
-      }),
-    ),
+  status: Schema.String,
+  results: Schema.Array(
+    Schema.Struct({
+      fulltext: Schema.String,
+      x: Schema.Number,
+      y: Schema.Number,
+      street: Schema.String,
+      zipcode: Schema.String,
+      city: Schema.String,
+    }),
   ),
 })
 
 const toItems = (
-  results: NonNullable<typeof Completion.Type.results>,
+  results: typeof Completion.Type.results,
   citycode: string,
 ): DataGouvAddressItem[] =>
   results.map((r) => {
@@ -34,7 +38,7 @@ const toItems = (
         label: r.fulltext,
         score: 1,
         housenumber,
-        id: `${citycode}_${r.street?.replace(/\s+/g, '_')}_${housenumber || '00000'}`,
+        id: `${citycode}_${r.street.replace(/\s+/g, '_')}_${housenumber || '00000'}`,
         name: `${housenumber ? housenumber + ' ' : ''}${r.street}`,
         postcode: r.zipcode,
         citycode,
@@ -49,8 +53,11 @@ const toItems = (
 
 /**
  * Seam : (texte, ville) → adresses candidates.
- * Contrat : requête < 4 car. → [] sans appel ; réponse illisible → [] ;
- * 504 → échec immédiat ; autre échec → 5 tentatives (1s,2s,4s,8s) puis GeocoderUnavailable.
+ * Contrat (fail closed) : requête < 4 car. → [] sans appel ; réponse valide
+ * sans résultat (status OK, results []) → [] légitime ; réponse illisible ou
+ * dérivée, ou statut amont ≠ OK → GeocoderUnavailable (jamais un [] silencieux) ;
+ * 504 → échec immédiat ; autre échec HTTP → 5 tentatives (1s,2s,4s,8s) puis
+ * GeocoderUnavailable.
  */
 export class Geocoder extends Context.Service<
   Geocoder,
@@ -104,9 +111,24 @@ export class Geocoder extends Context.Service<
               ),
             )
           const decoded = Schema.decodeUnknownOption(Completion)(body)
-          return Option.isSome(decoded) && decoded.value.results
-            ? toItems(decoded.value.results, inseeCode(city))
-            : []
+          if (Option.isNone(decoded)) {
+            yield* Effect.logWarning(
+              `Geocoder.complete: unreadable response for "${query}" (schema drift)`,
+            )
+            return yield* new GeocoderUnavailable({
+              msg: 'geocoder response unreadable (schema drift)',
+            })
+          }
+          const { status, results } = decoded.value
+          if (status !== 'OK') {
+            yield* Effect.logWarning(
+              `Geocoder.complete: upstream status "${status}" for "${query}"`,
+            )
+            return yield* new GeocoderUnavailable({
+              msg: `geocoder upstream status ${status}`,
+            })
+          }
+          return toItems(results, inseeCode(city))
         }),
       })
     }),
