@@ -330,7 +330,7 @@ describe('recalculate-rents — intégration FakeFilter + Mongo', () => {
 
   it('retrouve le barème quand la ville stockée est désaccentuée', async () => {
     // « baziege » (clé classic-cities) vs « Baziège » (geojson) : le filtre
-    // `properties.city` échoue au 1er essai, le retry zone seule passe.
+    // résout le libellé officiel pour retrouver la commune.
     const result = await recalculateRent(
       doc({
         mainCity: 'toulouse',

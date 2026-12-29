@@ -84,7 +84,21 @@ describe('district-filter — quel quartier pour une annonce', () => {
 
       expect(filter.GeojsonCollection.find).toHaveBeenCalledWith({
         'properties.zone': '3',
-        'properties.city': { $regex: 'villeurbanne', $options: 'i' },
+        'properties.city': { $regex: 'Villeurbanne', $options: 'i' },
+      })
+    })
+
+    it('cherche la commune par son libellé officiel et non sa clé', async () => {
+      const filter = buildFilter(
+        { districtName: 'Zone 5', city: 'baziege' as never },
+        { 'properties.zone': [zone()] },
+      )
+
+      await filter.getDistricts()
+
+      expect(filter.GeojsonCollection.find).toHaveBeenCalledWith({
+        'properties.zone': '5',
+        'properties.city': { $regex: 'Baziège', $options: 'i' },
       })
     })
 
@@ -347,7 +361,7 @@ describe('district-filter — quel quartier pour une annonce', () => {
       await filter.getDistricts()
 
       expect(filter.GeojsonCollection.find).toHaveBeenCalledWith({
-        'properties.NOM_COM': { $regex: 'saint-denis', $options: 'i' },
+        'properties.NOM_COM': { $regex: 'Saint-Denis', $options: 'i' },
       })
     })
 
@@ -386,7 +400,7 @@ describe('district-filter — quel quartier pour une annonce', () => {
       await filter.getDistricts()
 
       expect(filter.GeojsonCollection.find).toHaveBeenCalledWith({
-        'properties.NOM_COM': { $regex: 'bagnolet', $options: 'i' },
+        'properties.NOM_COM': { $regex: 'Bagnolet', $options: 'i' },
       })
     })
 

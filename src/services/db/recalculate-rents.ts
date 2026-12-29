@@ -199,10 +199,8 @@ export async function recalculateRent(
 
   let filtered = await findWith(info)
 
-  // Les clés de ville de classic-cities sont souvent désaccentuées
-  // (« baziege ») alors que le geojson porte le nom officiel (« Baziège ») :
-  // le filtre `properties.city` ne matche alors pas. On retente la même zone
-  // sans filtre ville (le numéro de zone est unique à l'échelle de l'agglo).
+  // Filet de sécurité si le nom officiel de la commune dans le geojson diffère
+  // encore du libellé `classic-cities` : la zone suffit à retrouver le barème.
   if (!filtered && info.districtName && mainCity !== 'paris' && info.city) {
     filtered = await findWith({ ...info, city: null })
   }
