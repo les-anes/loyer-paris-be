@@ -146,8 +146,8 @@ async function main() {
 
   // Imports différés : `--help` / erreur d'argument ne doit pas ouvrir de
   // connexion Mongo (le chargement de @db/db se connecte).
-  // En dev, db.ts loggue chaque commande : trop bruyant pour un batch.
-  if (process.env.CURRENT_ENV === 'dev') process.env.CURRENT_ENV = 'cli'
+  // Mode CLI : pas de logs de commandes (dev) ni de création d'index.
+  process.env.CURRENT_ENV = 'cli'
   const [{ recalculateRents }, { closeAllConnections }] = await Promise.all([
     import('@services/db/recalculate-rents'),
     import('@db/db'),
