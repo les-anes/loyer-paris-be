@@ -195,26 +195,37 @@ async function ensureIndexes(
  * Recréation des index à la connexion (l'ancien autoIndex de mongoose).
  * `createIndexes` est idempotent : un index identique déjà présent est
  * laissé tel quel.
+ *
+ * En mode CLI (`CURRENT_ENV=cli`, scripts batch), on ne tente pas de créer
+ * les index : le compte Mongo utilisé peut être en lecture seule, et ce n'est
+ * pas nécessaire au run.
  */
-export const indexesReady: Promise<void> = Promise.all([
-  ensureIndexes(rentConnection, [
-    ['rents', rentIndexes],
-    ['incompleterents', incompleteRentIndexes],
-  ]),
-  ensureIndexes(empriseBatieConnection, [['baties', empriseBatieIndexes]]),
-  ensureIndexes(
-    zonesConnection,
-    zoneCollectionNames.map(
-      (name) => [name, zoneIndexes] as [string, IndexDescription[]],
-    ),
-  ),
-]).then(() => undefined)
-indexesReady.catch((error) => {
-  PrettyLog.call(
-    `MongoDB :: index creation failed ${JSON.stringify(error)}`,
-    'red',
-  )
-})
+const skipIndexes = process.env.CURRENT_ENV === 'cli'
+
+export const indexesReady: Promise<void> = skipIndexes
+  ? Promise.resolve()
+  : Promise.all([
+      ensureIndexes(rentConnection, [
+        ['rents', rentIndexes],
+        ['incompleterents', incompleteRentIndexes],
+      ]),
+      ensureIndexes(empriseBatieConnection, [['baties', empriseBatieIndexes]]),
+      ensureIndexes(
+        zonesConnection,
+        zoneCollectionNames.map(
+          (name) => [name, zoneIndexes] as [string, IndexDescription[]],
+        ),
+      ),
+    ]).then(() => undefined)
+
+if (!skipIndexes) {
+  indexesReady.catch((error) => {
+    PrettyLog.call(
+      `MongoDB :: index creation failed ${JSON.stringify(error)}`,
+      'red',
+    )
+  })
+}
 
 export const closeAllConnections = async () => {
   await Promise.all(

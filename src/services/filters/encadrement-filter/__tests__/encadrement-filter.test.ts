@@ -153,10 +153,22 @@ describe('quel arrêté s’applique', () => {
     )
   })
 
-  it('utilise directement un arrêté sans bornes (période unique)', () => {
-    expect(getJsonPath('brest', new Date('2026-01-01'))).toBe(
+  it('date aussi les millésimes des villes fake', () => {
+    expect(getJsonPath('brest', new Date('2024-06-01'))).toBe(
       'json-data/encadrements_brest_2024.json',
     )
+    expect(getJsonPath('brest', new Date('2025-06-01'))).toBe(
+      'json-data/encadrements_brest_2025.json',
+    )
+  })
+
+  it('utilise directement un arrêté sans bornes (période unique)', () => {
+    expect(
+      getJsonPathForDate(
+        [{ file: 'encadrements_test.json' }],
+        new Date('2026-01-01'),
+      ),
+    ).toBe('json-data/encadrements_test.json')
   })
 
   it('refuse une ville sans aucun arrêté', () => {
@@ -172,6 +184,17 @@ describe('quel arrêté s’applique', () => {
     expect(getJsonPathForDate(periods as never, new Date('2025-06-30'))).toBe(
       'json-data/ancien.json',
     )
+  })
+
+  it('couvre toute la journée du dernier jour de la période', () => {
+    const periods = [
+      { file: 'ancien.json', start: '2024-01-01', end: '2024-12-31' },
+      { file: 'nouveau.json', start: '2025-01-01', end: '2025-12-31' },
+    ]
+
+    expect(
+      getJsonPathForDate(periods as never, new Date('2024-12-31T18:00:00Z')),
+    ).toBe('json-data/ancien.json')
   })
 })
 

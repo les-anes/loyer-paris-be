@@ -6,7 +6,10 @@ import {
   DistrictItemProperties,
 } from '@interfaces/shared'
 import { AvailableCities } from '@services/city-config/classic-cities'
-import { isOnlyOneCity } from '@services/city-config/city-selectors'
+import {
+  isOnlyOneCity,
+  label as cityLabel,
+} from '@services/city-config/city-selectors'
 import { AvailableMainCities } from '@services/city-config/main-cities'
 
 export class DistrictFilterParent {
@@ -32,6 +35,14 @@ export class DistrictFilterParent {
     this.city = city
     this.postalCode = postalCode
     this.districtName = districtName
+  }
+
+  /**
+   * Les clés `classic-cities` sont normalisées (« baziege », « courneuve »)
+   * alors que les geojson portent le nom officiel (« Baziège », « La Courneuve »).
+   */
+  protected get cityName(): string | null {
+    return this.city ? cityLabel(this.city) : null
   }
 
   digZoneInProperties(data: DistrictItemProperties): string {
@@ -94,8 +105,8 @@ export class DistrictFilterParent {
       'properties.zone': zone.toString(),
     }
 
-    if (this.city) {
-      filter['properties.city'] = { $regex: this.city, $options: 'i' }
+    if (this.cityName) {
+      filter['properties.city'] = { $regex: this.cityName, $options: 'i' }
     }
 
     const districts = await this.GeojsonCollection.find(filter)
@@ -120,7 +131,7 @@ export class DistrictFilterParent {
       return (await this.GeojsonCollection.find({})) as Zone[]
     } else {
       const districts = await this.GeojsonCollection.find({
-        'properties.city': { $regex: this.city, $options: 'i' },
+        'properties.city': { $regex: this.cityName, $options: 'i' },
       })
 
       return districts?.length ? districts : []

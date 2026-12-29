@@ -463,7 +463,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_nice_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_nice_2024.json"
       }
     ]
   },
@@ -593,7 +600,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_nantes_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_nantes_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_nantes_2025.json"
       }
     ]
   },
@@ -640,7 +659,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
         "file": "encadrements_strasbourg_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_strasbourg_2025.json"
       }
     ]
   },
@@ -851,7 +877,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
         "file": "encadrements_toulouse_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_toulouse_2025.json"
       }
     ]
   },
@@ -873,7 +906,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
         "file": "encadrements_brest_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_brest_2025.json"
       }
     ]
   },
@@ -905,7 +945,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_saint-malo_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_saint-malo_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_saint-malo_2025.json"
       }
     ]
   },
@@ -950,7 +1002,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_alençon_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_alençon_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_alençon_2025.json"
       }
     ]
   },
@@ -974,7 +1038,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_la-rochelle_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_la-rochelle_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_la-rochelle_2025.json"
       }
     ]
   },
@@ -1031,7 +1107,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_rennes_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_rennes_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_rennes_2025.json"
       }
     ]
   },
@@ -1128,7 +1216,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
         "file": "encadrements_toulon_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_toulon_2025.json"
       }
     ]
   },
@@ -1155,7 +1250,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_annecy_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_annecy_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_annecy_2025.json"
       }
     ]
   },
@@ -1261,7 +1368,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_marseille_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_marseille_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_marseille_2025.json"
       }
     ]
   },
@@ -1308,7 +1427,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_nancy_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_nancy_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_nancy_2025.json"
       }
     ]
   },
@@ -1344,7 +1475,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_tours_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_tours_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_tours_2025.json"
       }
     ]
   },
@@ -1404,7 +1547,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_arras_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_arras_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_arras_2025.json"
       }
     ]
   },
@@ -1436,7 +1591,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
         "file": "encadrements_vannes_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_vannes_2025.json"
       }
     ]
   },
@@ -1554,7 +1716,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_clermont-ferrand_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_clermont-ferrand_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_clermont-ferrand_2025.json"
       }
     ]
   },
@@ -1575,7 +1749,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_bastia_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_bastia_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_bastia_2025.json"
       }
     ]
   },
@@ -1599,7 +1785,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_ajaccio_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_ajaccio_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_ajaccio_2025.json"
       }
     ]
   },
@@ -1619,7 +1817,19 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
         "file": "encadrements_arles_2023.json"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "file": "encadrements_arles_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_arles_2025.json"
       }
     ]
   },
@@ -1638,7 +1848,14 @@
     "builtYearRangeEnd": 2005,
     "rentControlPeriods": [
       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
         "file": "encadrements_fréjus_2024.json"
+      },
+      {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "file": "encadrements_fréjus_2025.json"
       }
     ]
   }

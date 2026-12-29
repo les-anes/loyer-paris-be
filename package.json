@@ -25,6 +25,7 @@
     "kml-to-geojson": "tsx src/scripts/kml-to-geojson.ts",
     "base-op-csv-to-json": "tsx src/scripts/base-op-csv-to-json.ts",
     "add-city": "tsx src/scripts/add-city.ts",
+    "recalculate-rents": "tsx --env-file-if-exists=.env src/scripts/recalculate-rents.ts",
     "load-test": "npx artillery@2 quick --count 100 --num 10 http://localhost:3000/cities/list",
     "load-test:full": "npx artillery@2 run artillery.yml"
   },

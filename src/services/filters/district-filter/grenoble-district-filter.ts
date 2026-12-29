@@ -19,8 +19,8 @@ export class GrenobleDistrictFilter extends DistrictFilterParent {
       'properties.zone': zone,
     }
 
-    if (this.city) {
-      filter['properties.NOM_COM'] = { $regex: this.city, $options: 'i' }
+    if (this.cityName) {
+      filter['properties.NOM_COM'] = { $regex: this.cityName, $options: 'i' }
     }
 
     const districts = await this.GeojsonCollection.find(filter)
