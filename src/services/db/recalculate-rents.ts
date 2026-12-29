@@ -31,6 +31,7 @@ export interface RecalculationOptions {
   limit?: number
   batchSize?: number
   maxExamples?: number
+  maxIssues?: number
   onBatch?: (stats: RecalculationStats) => void
   onError?: (doc: RentDocument, error: unknown) => void
 }
@@ -45,6 +46,18 @@ export interface RecalculationChange {
   after: { maxPrice: number; isLegal: boolean }
 }
 
+export type RecalculationIssueStatus = 'unmatched' | 'out-of-period' | 'invalid'
+
+export interface RecalculationIssue {
+  id: string
+  website: string
+  mainCity: string
+  district: string
+  createdAt: Date | null
+  status: RecalculationIssueStatus
+  reason?: string
+}
+
 export interface RecalculationStats {
   scanned: number
   changed: number
@@ -55,6 +68,7 @@ export interface RecalculationStats {
   errors: number
   changesByMainCity: Record<string, number>
   examples: RecalculationChange[]
+  issues: RecalculationIssue[]
 }
 
 const emptyStats = (): RecalculationStats => ({
@@ -67,6 +81,7 @@ const emptyStats = (): RecalculationStats => ({
   errors: 0,
   changesByMainCity: {},
   examples: [],
+  issues: [],
 })
 
 /**
@@ -267,6 +282,23 @@ export async function recalculateRents(
   const stats = emptyStats()
   const batchSize = options.batchSize ?? 500
   const maxExamples = options.maxExamples ?? 20
+  const maxIssues = options.maxIssues ?? 20
+  const recordIssue = (
+    doc: RentDocument,
+    status: RecalculationIssueStatus,
+    reason?: string,
+  ) => {
+    if (stats.issues.length >= maxIssues) return
+    stats.issues.push({
+      id: doc.id,
+      website: doc.website,
+      mainCity: doc.mainCity,
+      district: doc.district,
+      createdAt: toDate(doc.createdAt),
+      status,
+      ...(reason ? { reason } : {}),
+    })
+  }
   const filter = buildMongoFilter(options)
   let skip = 0
 
@@ -298,14 +330,17 @@ export async function recalculateRents(
 
       if (outcome.status === 'invalid') {
         stats.invalid += 1
+        recordIssue(doc, 'invalid', outcome.reason)
         continue
       }
       if (outcome.status === 'out-of-period') {
         stats.outOfPeriod += 1
+        recordIssue(doc, 'out-of-period')
         continue
       }
       if (outcome.status === 'unmatched') {
         stats.unmatched += 1
+        recordIssue(doc, 'unmatched')
         continue
       }
 

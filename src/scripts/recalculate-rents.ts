@@ -23,6 +23,8 @@ Options :
   --limit=<n>             ne traiter que les n premières annonces (debug)
   --batch-size=<n>        taille des lots (défaut : 500)
   --examples=<n>          nombre d'exemples affichés (défaut : 20)
+  --issues=<n>            nombre de détails des annonces non recalculées
+                          (sans barème / hors période / invalides, défaut : 20)
   --help                  afficher cette aide
 `
 
@@ -80,7 +82,8 @@ const parseArgs = (argv: string[]): RecalculationOptions | null => {
         break
       case '--limit':
       case '--batch-size':
-      case '--examples': {
+      case '--examples':
+      case '--issues': {
         const value = Number(rawValue)
         if (!Number.isInteger(value) || value <= 0) {
           fail(`${key} doit être un entier positif : ${rawValue}`)
@@ -88,6 +91,7 @@ const parseArgs = (argv: string[]): RecalculationOptions | null => {
         if (key === '--limit') options.limit = value
         if (key === '--batch-size') options.batchSize = value
         if (key === '--examples') options.maxExamples = value
+        if (key === '--issues') options.maxIssues = value
         break
       }
       default:
@@ -128,6 +132,23 @@ const printStats = (stats: RecalculationStats, apply: boolean) => {
         `  ${example.mainCity} ${example.district} (${example.website} ${example.id}, ${date}) : ` +
           `maxPrice ${example.before.maxPrice} → ${example.after.maxPrice}, ` +
           `isLegal ${example.before.isLegal} → ${example.after.isLegal}`,
+      )
+    }
+  }
+
+  if (stats.issues.length) {
+    console.log('')
+    console.log(`Annonces non recalculées (${stats.issues.length}) :`)
+    for (const issue of stats.issues) {
+      const date = issue.createdAt?.toISOString().slice(0, 10) ?? '?'
+      const status =
+        issue.status === 'invalid'
+          ? `invalide (${issue.reason ?? '?'})`
+          : issue.status === 'unmatched'
+            ? 'sans barème'
+            : 'hors période'
+      console.log(
+        `  ${status} ${issue.mainCity} ${issue.district} (${issue.website} ${issue.id}, ${date})`,
       )
     }
   }

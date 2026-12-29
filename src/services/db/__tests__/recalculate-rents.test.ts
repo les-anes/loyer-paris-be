@@ -356,4 +356,31 @@ describe('recalculate-rents — intégration FakeFilter + Mongo', () => {
 
     expect(result).toEqual({ status: 'unmatched' })
   })
+
+  it('détaille les annonces non recalculées (hors période / invalides)', async () => {
+    await db()
+      .collection('rents')
+      .insertMany([
+        doc({
+          id: 'recalc-out',
+          createdAt: new Date('2022-06-01T00:00:00.000Z'),
+        }),
+        doc({ id: 'recalc-invalid', surface: 0 }),
+      ])
+
+    const stats = await recalculateRents({ mainCity: 'tours' })
+
+    expect(stats.outOfPeriod).toBe(1)
+    expect(stats.invalid).toBe(1)
+    expect(stats.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'recalc-out', status: 'out-of-period' }),
+        expect.objectContaining({
+          id: 'recalc-invalid',
+          status: 'invalid',
+          reason: 'surface',
+        }),
+      ]),
+    )
+  })
 })
