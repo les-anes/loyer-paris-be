@@ -7,6 +7,7 @@ import {
   rentControlPeriods,
 } from '@services/city-config/city-selectors'
 import { AvailableMainCities, CITIES } from '@services/city-config/main-cities'
+import { DistrictFilterFactory } from '@services/filters/district-filter/district-filter-factory'
 import { FilterFactory } from '@services/filters/encadrement-filter/filter-factory'
 import { roundNumber } from '@services/helpers/round-number'
 
@@ -154,7 +155,7 @@ export const infoToFilterFromRent = (
     coordinates,
     blurryCoordinates: null,
     city: doc.city as AvailableCities,
-    yearBuilt: doc.yearBuilt ?? null,
+    yearBuilt: doc.yearBuilt ? [...doc.yearBuilt] : null,
     districtName: isUsableDistrictName(doc.mainCity, doc.district)
       ? doc.district
       : undefined,
@@ -193,9 +194,35 @@ export async function recalculateRent(
   }
 
   const info = infoToFilterFromRent(doc, createdAt)
-  const filtered = await new FilterFactory(mainCity)
-    .currentEncadrementFilter(info)
-    .find()
+  const findWith = (candidate: InfoToFilter) =>
+    new FilterFactory(mainCity).currentEncadrementFilter(candidate).find()
+
+  let filtered = await findWith(info)
+
+  // Les clés de ville de classic-cities sont souvent désaccentuées
+  // (« baziege ») alors que le geojson porte le nom officiel (« Baziège ») :
+  // le filtre `properties.city` ne matche alors pas. On retente la même zone
+  // sans filtre ville (le numéro de zone est unique à l'échelle de l'agglo).
+  if (!filtered && info.districtName && mainCity !== 'paris' && info.city) {
+    filtered = await findWith({ ...info, city: null })
+  }
+
+  // Si le district stocké ne correspond plus à aucune zone du geojson, on
+  // retente comme le pipeline live : coordonnées / code postal.
+  if (!filtered && info.districtName && (info.coordinates || info.postalCode)) {
+    const districts = await new DistrictFilterFactory(mainCity)
+      .currentDistrictFilter({
+        coordinates: info.coordinates,
+        city: info.city,
+        postalCode: info.postalCode,
+        districtName: info.districtName,
+      })
+      .getDistricts()
+
+    if (!districts.length) {
+      filtered = await findWith({ ...info, districtName: undefined })
+    }
+  }
 
   if (!filtered) return { status: 'unmatched' }
 

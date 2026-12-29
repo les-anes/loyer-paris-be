@@ -190,6 +190,36 @@ describe('recalculate-rents — intégration FakeFilter + Mongo', () => {
         geometry: { type: 'Point', coordinates: [0.69472, 47.395476] },
       })
     await db()
+      .collection('toulousegeojsons')
+      .insertMany([
+        {
+          type: 'Feature',
+          properties: {
+            city: 'Baziège',
+            codeObservatoire: 'B3100',
+            codeInsee: '31045',
+            zone: '5',
+            postalCode: '31450',
+            year: '2025',
+            __test: 'recalc',
+          },
+          geometry: { type: 'Point', coordinates: [1.6, 43.45] },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            city: 'Toulouse',
+            codeObservatoire: 'B3100',
+            codeInsee: '31555',
+            zone: '1',
+            postalCode: '31000',
+            year: '2025',
+            __test: 'recalc',
+          },
+          geometry: { type: 'Point', coordinates: [1.444, 43.604] },
+        },
+      ])
+    await db()
       .collection('rents')
       .insertMany([
         {
@@ -237,9 +267,11 @@ describe('recalculate-rents — intégration FakeFilter + Mongo', () => {
     await db()
       .collection('rents')
       .deleteMany({ id: { $regex: '^recalc-' } })
-    await db()
-      .collection('toursgeojsons')
-      .deleteMany({ 'properties.__test': 'recalc' })
+    for (const collection of ['toursgeojsons', 'toulousegeojsons']) {
+      await db()
+        .collection(collection)
+        .deleteMany({ 'properties.__test': 'recalc' })
+    }
   }
 
   beforeAll(async () => {
@@ -294,5 +326,34 @@ describe('recalculate-rents — intégration FakeFilter + Mongo', () => {
     expect(stats.scanned).toBe(2)
     expect(stats.changed).toBe(0)
     expect(stats.unchanged).toBe(2)
+  })
+
+  it('retrouve le barème quand la ville stockée est désaccentuée', async () => {
+    // « baziege » (clé classic-cities) vs « Baziège » (geojson) : le filtre
+    // `properties.city` échoue au 1er essai, le retry zone seule passe.
+    const result = await recalculateRent(
+      doc({
+        mainCity: 'toulouse',
+        city: 'baziege' as never,
+        district: 'Zone 5',
+        createdAt: new Date('2025-06-01T00:00:00.000Z'),
+      }),
+    )
+
+    expect(result.status).toBe('computed')
+  })
+
+  it('une maison dans une zone sans barème Maison reste sans barème', async () => {
+    const result = await recalculateRent(
+      doc({
+        mainCity: 'toulouse',
+        city: 'toulouse' as never,
+        district: 'Zone 1',
+        isHouse: true,
+        createdAt: new Date('2025-06-01T00:00:00.000Z'),
+      }),
+    )
+
+    expect(result).toEqual({ status: 'unmatched' })
   })
 })
