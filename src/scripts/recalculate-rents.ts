@@ -147,8 +147,9 @@ const printStats = (stats: RecalculationStats, apply: boolean) => {
           : issue.status === 'unmatched'
             ? 'sans barème'
             : 'hors période'
+      const house = issue.isHouse ? ', maison' : ''
       console.log(
-        `  ${status} ${issue.mainCity} ${issue.district} (${issue.website} ${issue.id}, ${date})`,
+        `  ${status} ${issue.mainCity} ${issue.district} (${issue.website} ${issue.id}, ${date}${house})`,
       )
     }
   }

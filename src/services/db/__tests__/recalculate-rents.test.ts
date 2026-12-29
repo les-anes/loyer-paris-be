@@ -47,6 +47,12 @@ describe('recalculate-rents — sélection du barème par date', () => {
     expect(isDateCoveredByPeriods('tours', new Date('2022-06-01'))).toBe(false)
   })
 
+  it('couvre toute la journée du 31 décembre', () => {
+    expect(
+      isDateCoveredByPeriods('tours', new Date('2024-12-31T18:00:00.000Z')),
+    ).toBe(true)
+  })
+
   it('couvre les dates des périodes et celles postérieures au dernier barème', () => {
     expect(isDateCoveredByPeriods('tours', new Date('2024-06-01'))).toBe(true)
     expect(isDateCoveredByPeriods('tours', new Date('2025-06-01'))).toBe(true)

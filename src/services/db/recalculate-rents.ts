@@ -9,6 +9,7 @@ import {
 import { AvailableMainCities, CITIES } from '@services/city-config/main-cities'
 import { DistrictFilterFactory } from '@services/filters/district-filter/district-filter-factory'
 import { FilterFactory } from '@services/filters/encadrement-filter/filter-factory'
+import { isDateInPeriod } from '@services/filters/encadrement-filter/json-path'
 import { roundNumber } from '@services/helpers/round-number'
 
 export type RentRecalculation =
@@ -56,6 +57,7 @@ export interface RecalculationIssue {
   createdAt: Date | null
   status: RecalculationIssueStatus
   reason?: string
+  isHouse?: boolean | null
 }
 
 export interface RecalculationStats {
@@ -125,13 +127,7 @@ export const isDateCoveredByPeriods = (
   date: Date,
 ): boolean => {
   const periods = rentControlPeriods(mainCity)
-  const covered = periods.some(
-    (period) =>
-      period.start &&
-      period.end &&
-      date >= new Date(period.start) &&
-      date <= new Date(period.end),
-  )
+  const covered = periods.some((period) => isDateInPeriod(period, date))
   if (covered) return true
 
   const lastStart = periods[periods.length - 1]?.start
@@ -296,6 +292,7 @@ export async function recalculateRents(
       district: doc.district,
       createdAt: toDate(doc.createdAt),
       status,
+      isHouse: doc.isHouse ?? null,
       ...(reason ? { reason } : {}),
     })
   }

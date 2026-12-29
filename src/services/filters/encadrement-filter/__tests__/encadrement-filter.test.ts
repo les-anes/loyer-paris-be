@@ -185,6 +185,17 @@ describe('quel arrêté s’applique', () => {
       'json-data/ancien.json',
     )
   })
+
+  it('couvre toute la journée du dernier jour de la période', () => {
+    const periods = [
+      { file: 'ancien.json', start: '2024-01-01', end: '2024-12-31' },
+      { file: 'nouveau.json', start: '2025-01-01', end: '2025-12-31' },
+    ]
+
+    expect(
+      getJsonPathForDate(periods as never, new Date('2024-12-31T18:00:00Z')),
+    ).toBe('json-data/ancien.json')
+  })
 })
 
 describe('FilterParent — les cinq prédicats', () => {
