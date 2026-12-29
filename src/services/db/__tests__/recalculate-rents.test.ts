@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { closeAllConnections, indexesReady } from '@db/db'
+import { closeAllConnections, ensureIndexes } from '@db/db'
 import { RentDocument } from '@db/rent.model'
 import { FilterFactory } from '@services/filters/encadrement-filter/filter-factory'
 import {
@@ -281,7 +281,7 @@ describe('recalculate-rents — intégration FakeFilter + Mongo', () => {
   }
 
   beforeAll(async () => {
-    await indexesReady
+    await ensureIndexes()
     client = new MongoClient(process.env.MONGODB_URI)
     await client.connect()
     await cleanFixtures()

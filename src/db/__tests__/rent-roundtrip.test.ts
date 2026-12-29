@@ -1,5 +1,5 @@
 import { MongoClient } from 'mongodb'
-import { closeAllConnections, indexesReady, Rent } from '@db/db'
+import { closeAllConnections, ensureIndexes, Rent } from '@db/db'
 import { SaveRentService } from '@services/db/save-rent'
 import {
   getAdsOfTodayByWebsite,
@@ -49,7 +49,7 @@ describe('round-trip réel save -> read-models (LPB-12 F1)', () => {
   let client: MongoClient
 
   beforeAll(async () => {
-    await indexesReady
+    await ensureIndexes()
     client = new MongoClient(process.env.MONGODB_URI)
     await client.connect()
   })

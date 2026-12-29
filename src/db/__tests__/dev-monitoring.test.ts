@@ -28,7 +28,7 @@ describe('monitoring MongoClient (LPB-17 F5)', () => {
       conn.client.on('commandStarted', () => commandStarted++)
       conn.client.on('topologyClosed', () => topologyClosed++)
 
-      const db = await conn.ready
+      const db = await conn.connect()
       await db.collection('rents').find({}).toArray()
       expect(commandStarted).toBeGreaterThan(0)
 
@@ -62,7 +62,7 @@ describe('monitoring MongoClient (LPB-17 F5)', () => {
     let commandStarted = 0
     conn.client.on('commandStarted', () => commandStarted++)
 
-    const db = await conn.ready
+    const db = await conn.connect()
     await db.collection('rents').find({}).toArray()
     expect(commandStarted).toBe(0)
 

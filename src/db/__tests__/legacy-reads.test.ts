@@ -1,5 +1,5 @@
 import { MongoClient } from 'mongodb'
-import { closeAllConnections, indexesReady, Rent } from '@db/db'
+import { closeAllConnections, ensureIndexes, Rent } from '@db/db'
 import { PrettyLog } from '@services/helpers/pretty-log'
 import { getClassicData } from '@services/db/queries/get-classic-data'
 import { getRelevantAdsData } from '@services/db/queries/get-relevants-ad'
@@ -49,7 +49,7 @@ describe('lectures tolérantes aux documents legacy (LPB-17 F6)', () => {
   let logSpy: ReturnType<typeof vi.spyOn>
 
   beforeAll(async () => {
-    await indexesReady
+    await ensureIndexes()
     client = new MongoClient(process.env.MONGODB_URI)
     await client.connect()
     await client

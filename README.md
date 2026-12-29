@@ -30,6 +30,11 @@ npm test
 npm run dev
 ```
 
+`@db/db` se connecte paresseusement (aucune I/O à l'import, connexion ouverte à
+la première requête). Les index Mongo sont créés automatiquement au démarrage
+du serveur en `CURRENT_ENV=prod` ; pour les créer à la main (ou depuis un autre
+environnement) : `npm run db:indexes`.
+
 ## Sentry (v10+, natif OpenTelemetry)
 
 L'instrumentation Sentry vit dans `src/instrument.ts` et est **préchargée avant l'application** pour que `Sentry.init` s'exécute avant le chargement des modules de l'app (capture d'erreurs et `Sentry.lastEventId()` disponibles dès le premier événement, notamment le lien Sentry publié sur Slack par le gestionnaire 5xx de `src/core/routes.ts`) :

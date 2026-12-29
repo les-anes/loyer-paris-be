@@ -1,5 +1,5 @@
 import { MongoClient, type IndexDescription } from 'mongodb'
-import { closeAllConnections, indexesReady } from '@db/db'
+import { closeAllConnections, ensureIndexes } from '@db/db'
 
 /**
  * Parité des index : la couche native (src/db/db.ts) doit recréer exactement
@@ -85,7 +85,7 @@ describe('parité des index MongoDB (driver natif vs schémas mongoose)', () => 
   let client: MongoClient
 
   beforeAll(async () => {
-    await indexesReady
+    await ensureIndexes()
     client = new MongoClient(process.env.MONGODB_URI)
     await client.connect()
   })
