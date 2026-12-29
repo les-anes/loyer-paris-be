@@ -20,17 +20,30 @@ import {
 } from './emprisebatie.model'
 import { ZoneRow, zoneIndexes, type ZoneDocument } from './zone.model'
 
+export interface DbConnection {
+  readonly name: string
+  /** Client du driver : aucune I/O tant que `connect()` n'est pas appelé. */
+  readonly client: MongoClient
+  /** Ouvre la connexion au premier appel, puis renvoie la même Db. */
+  connect(): Promise<Db>
+  close(): Promise<void>
+}
+
 /**
  * Trois connexions natives (driver MongoDB) :
  * - principale (rents, incompleteRents)
  * - zones (collections geojson des main-cities)
  * - emprise batie
+ *
+ * `makeConnection` n'ouvre aucune connexion : elles sont paresseuses, ouvertes
+ * au premier appel à `connect()` (donc à la première requête d'une collection).
+ * Importer `@db/db` n'a plus d'effet de bord réseau.
  */
 export function makeConnection(
   uri: string,
   name: string,
   defaultDbName: string,
-) {
+): DbConnection {
   const isDev = process.env.CURRENT_ENV === 'dev'
   // `monitorCommands` n'existe que pour le log dev : sans l'option, le
   // listener `commandStarted` ci-dessous ne serait jamais appelé.
@@ -50,20 +63,27 @@ export function makeConnection(
     PrettyLog.call(`MongoDB :: disconnected ${name}`, 'green')
   })
 
-  const ready: Promise<Db> = client.connect().then(() => {
-    PrettyLog.call(`MongoDB :: connected ${name}`, 'green')
-    return client.db(client.options.dbName ?? defaultDbName)
-  })
-  // Branche dédiée pour éviter une unhandled rejection si personne n'attend
-  // `ready` (ex : env de test sans la base visée).
-  ready.catch((error) => {
-    PrettyLog.call(
-      `MongoDB :: connection ${name} ${JSON.stringify(error)}`,
-      'red',
-    )
-  })
+  let ready: Promise<Db> | null = null
 
-  return { client, ready, name }
+  const connect = (): Promise<Db> => {
+    if (!ready) {
+      ready = client.connect().then(() => {
+        PrettyLog.call(`MongoDB :: connected ${name}`, 'green')
+        return client.db(client.options.dbName ?? defaultDbName)
+      })
+      // Branche dédiée pour éviter une unhandled rejection si personne
+      // n'attend `ready` (ex : env de test sans la base visée).
+      ready.catch((error) => {
+        PrettyLog.call(
+          `MongoDB :: connection ${name} ${JSON.stringify(error)}`,
+          'red',
+        )
+      })
+    }
+    return ready
+  }
+
+  return { client, connect, close: () => client.close(), name }
 }
 
 // Use
@@ -87,13 +107,13 @@ const zonesConnection = makeConnection(
 
 const collectionOf =
   (
-    connection: ReturnType<typeof makeConnection>,
+    connection: DbConnection,
     name: string,
   ): (() => Promise<
     import('mongodb').Collection<import('mongodb').Document>
   >) =>
   () =>
-    connection.ready.then((db) => db.collection(name))
+    connection.connect().then((db) => db.collection(name))
 
 export const Rent = new MongoCollection<RentDoc>(
   collectionOf(rentConnection, 'rents'),
@@ -181,56 +201,47 @@ const zoneCollectionNames = [
   'frejusgeojsons',
 ]
 
-async function ensureIndexes(
-  connection: ReturnType<typeof makeConnection>,
+const ensureConnectionIndexes = async (
+  connection: DbConnection,
   specs: Array<[string, IndexDescription[]]>,
-): Promise<void> {
-  const db = await connection.ready
+): Promise<void> => {
+  const db = await connection.connect()
   await Promise.all(
     specs.map(([name, indexes]) => db.collection(name).createIndexes(indexes)),
   )
 }
 
 /**
- * Recréation des index à la connexion (l'ancien autoIndex de mongoose).
- * `createIndexes` est idempotent : un index identique déjà présent est
- * laissé tel quel.
+ * Crée les index attendus sur les trois bases (l'ancien autoIndex de
+ * mongoose). `createIndexes` est idempotent : un index identique déjà présent
+ * est laissé tel quel.
  *
- * En mode CLI (`CURRENT_ENV=cli`, scripts batch), on ne tente pas de créer
- * les index : le compte Mongo utilisé peut être en lecture seule, et ce n'est
- * pas nécessaire au run.
+ * Appelé explicitement par le serveur au démarrage (prod) ou à la main via
+ * `npm run db:indexes` — plus au chargement du module : importer `@db/db`
+ * n'a pas d'effet de bord.
  */
-const skipIndexes = process.env.CURRENT_ENV === 'cli'
-
-export const indexesReady: Promise<void> = skipIndexes
-  ? Promise.resolve()
-  : Promise.all([
-      ensureIndexes(rentConnection, [
-        ['rents', rentIndexes],
-        ['incompleterents', incompleteRentIndexes],
-      ]),
-      ensureIndexes(empriseBatieConnection, [['baties', empriseBatieIndexes]]),
-      ensureIndexes(
-        zonesConnection,
-        zoneCollectionNames.map(
-          (name) => [name, zoneIndexes] as [string, IndexDescription[]],
-        ),
+export async function ensureIndexes(): Promise<void> {
+  await Promise.all([
+    ensureConnectionIndexes(rentConnection, [
+      ['rents', rentIndexes],
+      ['incompleterents', incompleteRentIndexes],
+    ]),
+    ensureConnectionIndexes(empriseBatieConnection, [
+      ['baties', empriseBatieIndexes],
+    ]),
+    ensureConnectionIndexes(
+      zonesConnection,
+      zoneCollectionNames.map(
+        (name) => [name, zoneIndexes] as [string, IndexDescription[]],
       ),
-    ]).then(() => undefined)
-
-if (!skipIndexes) {
-  indexesReady.catch((error) => {
-    PrettyLog.call(
-      `MongoDB :: index creation failed ${JSON.stringify(error)}`,
-      'red',
-    )
-  })
+    ),
+  ])
 }
 
 export const closeAllConnections = async () => {
   await Promise.all(
     [rentConnection, empriseBatieConnection, zonesConnection].map(
-      (connection) => connection.client.close(),
+      (connection) => connection.close(),
     ),
   )
 }
